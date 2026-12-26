@@ -28,6 +28,8 @@ bool is_alpha(u08 c);
 bool is_num(u08 c);
 bool is_alnum(u08 c);
 
+bool parse_i64(Str *s, i64 *out);
+
 #ifdef  BASE_IMPLEMENTATION
 bool is_space(u08 c)
 {
@@ -69,4 +71,44 @@ bool is_alnum(u08 c)
 {
     return is_alpha(c) || is_num(c);
 }
+
+bool parse_i64(Str *s, i64 *out)
+{
+    Str r = *s;
+    bool neg = false;
+    bool found_number = false; 
+    if (r.len && (r.val[0] == '+' || r.val[0] == '-'))
+    {
+        neg = r.val[0] == '-';
+        ++r.val;
+        --r.len;
+    }
+    u64 x = 0;
+    while (r.len && is_num(r.val[0]))
+    {
+        u64 d = r.val[0] - '0';
+
+        u64 limit = neg ? (u64)INT64_MAX+1 : (u64)INT64_MAX;
+        if (x > (limit-d) / 10) return false;
+
+        x = 10*x + d;
+
+        found_number = true;
+        ++r.val;
+        --r.len;
+    }
+    if (found_number)
+    {
+        *out = neg ? -x : x;
+        *s = r;
+        return true;
+    }
+    else
+    {
+        return false;
+    }
+}
+
+
+
 #endif//BASE_IMPLEMENTATION

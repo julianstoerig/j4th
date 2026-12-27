@@ -11,6 +11,28 @@ enum {
     STACK_SIZE = 64
 };
 
+enum {
+    P_ADD,
+    P_SUB,
+    P_MUL,
+    P_DIV,
+    P_MOD,
+    P_COUNT,
+};
+
+static const Str primitive_names[] = {
+    [P_ADD] = STR_LIT("+"),
+    [P_SUB] = STR_LIT("-"),
+    [P_MUL] = STR_LIT("*"),
+    [P_DIV] = STR_LIT("/"),
+    [P_MOD] = STR_LIT("mod"),
+};
+
+_Static_assert(sizeof(primitive_names)/sizeof(primitive_names[0]) == P_COUNT,
+        "primitive_names array is incomplete");
+
+isz primitive_find_index(Str w);
+
 struct Forth {
     Cell stack[STACK_SIZE];
     Str s; // remaining program
@@ -31,6 +53,18 @@ bool parse_number(Str word, Cell *out);
 void forth_print_number(Forth *f, Cell n);
 
 #ifdef  FORTH_IMPLEMENTATION
+isz primitive_find_index(Str w)
+{
+    for (isz i=0; i<P_COUNT; ++i)
+    {
+        if (str_eq(primitive_names[i], w))
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
 void forth_init(Forth *f, u08 *mem, isz size, Sink sink, void *ctx)
 {
     UNUSED(mem);
@@ -110,43 +144,38 @@ bool forth_eval(Forth *f, Str txt)
     return true;
 }
 
-void forth_eval_word(Forth *f, Str w)
+void forth_primitive(Forth *f, isz p)
 {
-    Cell out = 0;
-    bool parses_as_number = parse_number(w, &out);
-    if (str_eq(w, STR_LIT(".")))
+    switch (p)
     {
-        Cell x = forth_pop(f);
-        if (!f->e.len)
-        {
-            forth_print_number(f, x);
-        }
-    }
-    else if (str_eq(w, STR_LIT("+")))
+    case P_ADD:
     {
         UCell top  = forth_pop(f);
         UCell bot  = forth_pop(f);
         UCell ures = bot + top;
         Cell  res  = (Cell)ures; 
         forth_push(f, res);
+        break;
     }
-    else if (str_eq(w, STR_LIT("-")))
+    case P_SUB:
     {
         UCell top  = forth_pop(f);
         UCell bot  = forth_pop(f);
         UCell ures = bot - top;
         Cell  res  = (Cell)ures; 
         forth_push(f, res);
+        break;
     }
-    else if (str_eq(w, STR_LIT("*")))
+    case P_MUL:
     {
         UCell top  = forth_pop(f);
         UCell bot  = forth_pop(f);
         UCell ures = bot * top;
         Cell  res  = (Cell)ures; 
         forth_push(f, res);
+        break;
     }
-    else if (str_eq(w, STR_LIT("/")))
+    case P_DIV:
     {
         Cell top = forth_pop(f);
         Cell bot   = forth_pop(f);
@@ -165,8 +194,9 @@ void forth_eval_word(Forth *f, Str w)
             res = bot / top;
         }
         forth_push(f, res);
+        break;
     }
-    else if (str_eq(w, STR_LIT("mod")))
+    case P_MOD:
     {
         Cell top = forth_pop(f);
         Cell bot   = forth_pop(f);
@@ -184,6 +214,28 @@ void forth_eval_word(Forth *f, Str w)
             res = bot % top;
         }
         forth_push(f, res);
+        break;
+    }
+    default: TRAP();
+    }
+}
+
+void forth_eval_word(Forth *f, Str w)
+{
+    Cell out = 0;
+    isz primitive_idx = primitive_find_index(w);
+    bool parses_as_number = parse_number(w, &out);
+    if (str_eq(w, STR_LIT(".")))
+    {
+        Cell x = forth_pop(f);
+        if (!f->e.len)
+        {
+            forth_print_number(f, x);
+        }
+    }
+    else if (primitive_idx >= 0)
+    {
+        forth_primitive(f, primitive_idx);
     }
     else if (str_eq(w, STR_LIT("drop")))
     {

@@ -11,42 +11,33 @@ enum {
     STACK_SIZE = 64
 };
 
-enum {
-    P_POP,
-    P_SHOW,
-    P_ADD,
-    P_SUB,
-    P_MUL,
-    P_DIV,
-    P_MOD,
-    P_DROP,
-    P_DUP,
-    P_SWAP,
-    P_OVER,
-    P_ROT,
-    P_LROT,
+#define PRIMITIVE_WORDS\
+    X(POP,  ".")\
+    X(SHOW, ".s")\
+    X(ADD,  "+")\
+    X(SUB,  "-")\
+    X(MUL,  "*")\
+    X(DIV,  "/")\
+    X(MOD,  "mod")\
+    X(DROP, "drop")\
+    X(DUP,  "dup")\
+    X(SWAP, "swap")\
+    X(OVER, "over")\
+    X(ROT,  "rot")\
+    X(LROT, "-rot")
 
-    P_COUNT,
+enum {
+#define X(id, name) P_##id,
+    PRIMITIVE_WORDS
+#undef X
+    P_COUNT
 };
 
 static const Str primitive_names[] = {
-    [P_POP]  = STR_LIT("."),
-    [P_SHOW] = STR_LIT(".s"),
-    [P_ADD]  = STR_LIT("+"),
-    [P_SUB]  = STR_LIT("-"),
-    [P_MUL]  = STR_LIT("*"),
-    [P_DIV]  = STR_LIT("/"),
-    [P_MOD]  = STR_LIT("mod"),
-    [P_DROP] = STR_LIT("drop"),
-    [P_DUP]  = STR_LIT("dup"),
-    [P_SWAP] = STR_LIT("swap"),
-    [P_OVER] = STR_LIT("over"),
-    [P_ROT]  = STR_LIT("rot"),
-    [P_LROT] = STR_LIT("-rot"),
+#define X(id, name) [P_##id] = STR_LIT(name),
+    PRIMITIVE_WORDS
+#undef X
 };
-
-_Static_assert(sizeof(primitive_names)/sizeof(primitive_names[0]) == P_COUNT,
-        "primitive_names array is incomplete");
 
 isz primitive_find_index(Str w);
 

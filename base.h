@@ -18,8 +18,14 @@ typedef struct {
 
 #define STR_LIT(s) ((Str){.val=((u08*)s), .len=sizeof(s)-1})
 
+bool str_eq(Str a, Str b);
+
 #define UNUSED(x) (void)x
-#define TODO(s) __builtin_trap()
+#define TRAP()  __builtin_trap()
+#define TODO(s) TRAP()
+
+bool parse_i64(Str *s, i64 *out);
+Str fmt_i64(u08 *buf, isz len, i64 x);
 
 bool is_space(u08 c);
 bool is_lower(u08 c);
@@ -28,9 +34,88 @@ bool is_alpha(u08 c);
 bool is_num(u08 c);
 bool is_alnum(u08 c);
 
-bool parse_i64(Str *s, i64 *out);
-
 #ifdef  BASE_IMPLEMENTATION
+
+bool str_eq(Str a, Str b)
+{
+    if (a.len != b.len) return false;
+    for (isz i = 0; i < a.len; ++i)
+    {
+        if (a.val[i] != b.val[i]) return false;
+    }
+    return true;
+}
+
+Str fmt_i64(u08 *buf, isz len, i64 num)
+{
+    bool neg = num < 0;
+    u64 x = num;
+    if (neg) x = -x; 
+    isz i = 0;
+    do
+    {
+        if (i>=len) TRAP();
+        u08 c = (u08)('0' + x % 10);
+        buf[i] = c;
+        x /= 10;
+        ++i;
+    }
+    while (x!=0);
+
+    if (neg)
+    {
+        if (i>=len) TRAP();
+        buf[i] = '-';
+        ++i;
+    }
+
+    for (isz j=0; j<i/2; ++j)
+    {
+        u08 t        = buf[j];
+        buf[j]       = buf[i-1-j];
+        buf[i-1-j] = t;
+    }
+    Str s = {.val=buf, .len=i};
+    return s;
+}
+
+bool parse_i64(Str *s, i64 *out)
+{
+    Str r = *s;
+    bool neg = false;
+    bool found_number = false; 
+    if (r.len && (r.val[0] == '+' || r.val[0] == '-'))
+    {
+        neg = r.val[0] == '-';
+        ++r.val;
+        --r.len;
+    }
+    u64 x = 0;
+    while (r.len && is_num(r.val[0]))
+    {
+        u64 d = r.val[0] - '0';
+
+        u64 limit = neg ? (u64)INT64_MAX+1 : (u64)INT64_MAX;
+        if (x > (limit-d) / 10) return false;
+
+        x = 10*x + d;
+
+        found_number = true;
+        ++r.val;
+        --r.len;
+    }
+    if (found_number)
+    {
+        *out = neg ? -x : x;
+        *s = r;
+        return true;
+    }
+    else
+    {
+        return false;
+    }
+}
+
 bool is_space(u08 c)
 {
     switch (c)
@@ -71,44 +156,6 @@ bool is_alnum(u08 c)
 {
     return is_alpha(c) || is_num(c);
 }
-
-bool parse_i64(Str *s, i64 *out)
-{
-    Str r = *s;
-    bool neg = false;
-    bool found_number = false; 
-    if (r.len && (r.val[0] == '+' || r.val[0] == '-'))
-    {
-        neg = r.val[0] == '-';
-        ++r.val;
-        --r.len;
-    }
-    u64 x = 0;
-    while (r.len && is_num(r.val[0]))
-    {
-        u64 d = r.val[0] - '0';
-
-        u64 limit = neg ? (u64)INT64_MAX+1 : (u64)INT64_MAX;
-        if (x > (limit-d) / 10) return false;
-
-        x = 10*x + d;
-
-        found_number = true;
-        ++r.val;
-        --r.len;
-    }
-    if (found_number)
-    {
-        *out = neg ? -x : x;
-        *s = r;
-        return true;
-    }
-    else
-    {
-        return false;
-    }
-}
-
 
 
 #endif//BASE_IMPLEMENTATION

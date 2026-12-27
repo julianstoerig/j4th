@@ -3,7 +3,7 @@
 #define BASE_IMPLEMENTATION
 #include "base.h"
 
-void check_parse(Str in, bool is_number, i64 wanted, isz rem_len)
+void check_parse_i64(Str in, bool is_number, i64 wanted, isz rem_len)
 {
     i64 x = 0;
     bool r = parse_i64(&in, &x);
@@ -12,21 +12,51 @@ void check_parse(Str in, bool is_number, i64 wanted, isz rem_len)
     assert(x == wanted);
 }
 
-void test_parse_i64(void)
+void check_fmt_i64(i64 in, Str wanted, u08 *buf, isz len)
 {
-    check_parse(STR_LIT("42"),  true,   42, 0);
-    check_parse(STR_LIT("-7x"), true,   -7, 1);
-    check_parse(STR_LIT("+5"),  true,    5, 0);
-    check_parse(STR_LIT(""),    false,   0, 0);
-    check_parse(STR_LIT("-"),   false,   0, 1);
-    check_parse(STR_LIT("x1"),  false,   0, 2);
-    check_parse(STR_LIT("9223372036854775807"),  true,  INT64_MAX, 0);
-    check_parse(STR_LIT("9223372036854775808"),  false, 0, 19);
-    check_parse(STR_LIT("-9223372036854775808"), true,  INT64_MIN, 0);
+    Str result = fmt_i64(buf, len, in);
+    assert(str_eq(result, wanted));
+    assert(result.len <= len);
 }
 
+void test_parse_i64(void)
+{
+    check_parse_i64(STR_LIT("42"),                   true,         42,  0);
+    check_parse_i64(STR_LIT("-7x"),                  true,         -7,  1);
+    check_parse_i64(STR_LIT("+5"),                   true,          5,  0);
+    check_parse_i64(STR_LIT(""),                     false,         0,  0);
+    check_parse_i64(STR_LIT("-"),                    false,         0,  1);
+    check_parse_i64(STR_LIT("x1"),                   false,         0,  2);
+    check_parse_i64(STR_LIT("9223372036854775807"),  true,  INT64_MAX,  0);
+    check_parse_i64(STR_LIT("9223372036854775808"),  false,         0, 19);
+    check_parse_i64(STR_LIT("-9223372036854775808"), true,  INT64_MIN,  0);
+}
+
+void test_str_eq(void)
+{
+    assert( str_eq(STR_LIT("dup"), STR_LIT("dup")));
+    assert(!str_eq(STR_LIT("dup"), STR_LIT("du")));
+    assert(!str_eq(STR_LIT("du") , STR_LIT("dup")));
+    assert(!str_eq(STR_LIT("dup"), STR_LIT("dip")));
+    assert( str_eq(STR_LIT(""),    STR_LIT("")));
+}
+
+void test_fmt_i64(void)
+{
+#define BUF_SIZE 255
+    u08 buf[BUF_SIZE] = {0};
+    check_fmt_i64(0,         STR_LIT("0"),                    buf, BUF_SIZE);
+    check_fmt_i64(-1,        STR_LIT("-1"),                   buf, BUF_SIZE);
+    check_fmt_i64(11,        STR_LIT("11"),                   buf, BUF_SIZE);
+    check_fmt_i64(123,       STR_LIT("123"),                  buf, BUF_SIZE);
+    check_fmt_i64(-42,       STR_LIT("-42"),                  buf, BUF_SIZE);
+    check_fmt_i64(INT64_MAX, STR_LIT("9223372036854775807"),  buf, BUF_SIZE);
+    check_fmt_i64(INT64_MIN, STR_LIT("-9223372036854775808"), buf, BUF_SIZE);
+}
 
 int main(void)
 {
     test_parse_i64();
+    test_str_eq();
+    test_fmt_i64();
 }

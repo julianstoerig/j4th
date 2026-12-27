@@ -12,20 +12,37 @@ enum {
 };
 
 enum {
+    P_POP,
+    P_SHOW,
     P_ADD,
     P_SUB,
     P_MUL,
     P_DIV,
     P_MOD,
+    P_DROP,
+    P_DUP,
+    P_SWAP,
+    P_OVER,
+    P_ROT,
+    P_LROT,
+
     P_COUNT,
 };
 
 static const Str primitive_names[] = {
-    [P_ADD] = STR_LIT("+"),
-    [P_SUB] = STR_LIT("-"),
-    [P_MUL] = STR_LIT("*"),
-    [P_DIV] = STR_LIT("/"),
-    [P_MOD] = STR_LIT("mod"),
+    [P_POP]  = STR_LIT("."),
+    [P_SHOW] = STR_LIT(".s"),
+    [P_ADD]  = STR_LIT("+"),
+    [P_SUB]  = STR_LIT("-"),
+    [P_MUL]  = STR_LIT("*"),
+    [P_DIV]  = STR_LIT("/"),
+    [P_MOD]  = STR_LIT("mod"),
+    [P_DROP] = STR_LIT("drop"),
+    [P_DUP]  = STR_LIT("dup"),
+    [P_SWAP] = STR_LIT("swap"),
+    [P_OVER] = STR_LIT("over"),
+    [P_ROT]  = STR_LIT("rot"),
+    [P_LROT] = STR_LIT("-rot"),
 };
 
 _Static_assert(sizeof(primitive_names)/sizeof(primitive_names[0]) == P_COUNT,
@@ -148,6 +165,15 @@ void forth_primitive(Forth *f, isz p)
 {
     switch (p)
     {
+    case P_POP:
+    {
+        Cell x = forth_pop(f);
+        if (!f->e.len)
+        {
+            forth_print_number(f, x);
+        }
+        break;
+    }
     case P_ADD:
     {
         UCell top  = forth_pop(f);
@@ -216,6 +242,64 @@ void forth_primitive(Forth *f, isz p)
         forth_push(f, res);
         break;
     }
+    case P_DROP:
+    {
+        (void)forth_pop(f);
+        break;
+    }
+    case P_DUP:
+    {
+        Cell x = forth_pop(f);
+        for (isz i=0; i<2; ++i)
+            forth_push(f, x);
+        break;
+    }
+    case P_SWAP:
+    {
+        Cell top = forth_pop(f);
+        Cell bot = forth_pop(f);
+        forth_push(f, top);
+        forth_push(f, bot);
+        break;
+    }
+    case P_OVER:
+    {
+        Cell top = forth_pop(f);
+        Cell bot = forth_pop(f);
+        forth_push(f, bot);
+        forth_push(f, top);
+        forth_push(f, bot);
+        break;
+    }
+    case P_ROT:
+    {
+        Cell top = forth_pop(f);
+        Cell mid = forth_pop(f);
+        Cell bot = forth_pop(f);
+        forth_push(f, mid);
+        forth_push(f, top);
+        forth_push(f, bot);
+        break;
+    }
+    case P_LROT:
+    {
+        Cell top = forth_pop(f);
+        Cell mid = forth_pop(f);
+        Cell bot = forth_pop(f);
+        forth_push(f, top);
+        forth_push(f, bot);
+        forth_push(f, mid);
+        break;
+    }
+    case P_SHOW:
+    {
+        for (isz i=0; i<f->depth; ++i)
+        {
+            Cell x = f->stack[i];
+            forth_print_number(f, x);
+        }
+        break;
+    }
     default: TRAP();
     }
 }
@@ -225,68 +309,9 @@ void forth_eval_word(Forth *f, Str w)
     Cell out = 0;
     isz primitive_idx = primitive_find_index(w);
     bool parses_as_number = parse_number(w, &out);
-    if (str_eq(w, STR_LIT(".")))
-    {
-        Cell x = forth_pop(f);
-        if (!f->e.len)
-        {
-            forth_print_number(f, x);
-        }
-    }
-    else if (primitive_idx >= 0)
+    if (primitive_idx >= 0)
     {
         forth_primitive(f, primitive_idx);
-    }
-    else if (str_eq(w, STR_LIT("drop")))
-    {
-        (void)forth_pop(f);
-    }
-    else if (str_eq(w, STR_LIT("dup")))
-    {
-        Cell x = forth_pop(f);
-        for (isz i=0; i<2; ++i)
-            forth_push(f, x);
-    }
-    else if (str_eq(w, STR_LIT("swap")))
-    {
-        Cell top = forth_pop(f);
-        Cell bot = forth_pop(f);
-        forth_push(f, top);
-        forth_push(f, bot);
-    }
-    else if (str_eq(w, STR_LIT("over")))
-    {
-        Cell top = forth_pop(f);
-        Cell bot = forth_pop(f);
-        forth_push(f, bot);
-        forth_push(f, top);
-        forth_push(f, bot);
-    }
-    else if (str_eq(w, STR_LIT("rot")))
-    {
-        Cell top = forth_pop(f);
-        Cell mid = forth_pop(f);
-        Cell bot = forth_pop(f);
-        forth_push(f, mid);
-        forth_push(f, top);
-        forth_push(f, bot);
-    }
-    else if (str_eq(w, STR_LIT("-rot")))
-    {
-        Cell top = forth_pop(f);
-        Cell mid = forth_pop(f);
-        Cell bot = forth_pop(f);
-        forth_push(f, top);
-        forth_push(f, bot);
-        forth_push(f, mid);
-    }
-    else if (str_eq(w, STR_LIT(".s")))
-    {
-        for (isz i=0; i<f->depth; ++i)
-        {
-            Cell x = f->stack[i];
-            forth_print_number(f, x);
-        }
     }
     else if (parses_as_number)
     {

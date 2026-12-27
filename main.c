@@ -22,6 +22,10 @@ int main(void)
     {
         isz l = strlen(s);
         Str txt = {.val = (u08*)s, .len = l};
-        forth_eval(&f, txt);
+        bool ok = forth_eval(&f, txt);
+        if (ok)
+        {
+            f.sink(f.ctx, STR_LIT(" ok\n"));
+        }
     }
 }

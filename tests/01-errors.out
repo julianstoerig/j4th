@@ -8,4 +8,4 @@ foo ? unknown word
 foo ? unknown word
 . ? stack underflow
 1 foo ? unknown word
-5 
+5  ok

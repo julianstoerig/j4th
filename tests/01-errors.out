@@ -1,0 +1,11 @@
++ ? stack underflow
+/ ? division by zero
+mod ? division by zero
+/ ? stack underflow
+foo ? unknown word
+12x ? unknown word
+2147483648 ? unknown word
+foo ? unknown word
+. ? stack underflow
+1 foo ? unknown word
+5 

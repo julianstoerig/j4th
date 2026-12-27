@@ -12,9 +12,10 @@ enum {
 };
 
 struct Forth {
-    Str  input;
-    Sink sink;
     Cell stack[STACK_SIZE];
+    Str s; // remaining program
+    Str e; // string representation of the current error, if any
+    Sink sink;
     isz depth;
     void *ctx;
 };
@@ -25,6 +26,7 @@ void forth_eval_word(Forth *f, Str w);
 Str forth_next_word(Forth *f);
 void forth_push(Forth *f, Cell c);
 Cell forth_pop(Forth *f);
+void forth_fail(Forth *f, Str msg);
 bool parse_number(Str word, Cell *out);
 void forth_print_number(Forth *f, Cell n);
 
@@ -33,7 +35,8 @@ void forth_init(Forth *f, u08 *mem, isz size, Sink sink, void *ctx)
 {
     UNUSED(mem);
     UNUSED(size);
-    f->input = (Str){0};
+    f->s = (Str){0};
+    f->e = (Str){0};
     f->sink  = sink;
     f->depth = 0;
     f->ctx   = ctx;
@@ -41,14 +44,28 @@ void forth_init(Forth *f, u08 *mem, isz size, Sink sink, void *ctx)
 
 void forth_push(Forth *f, Cell c)
 {
-    if (f->depth == STACK_SIZE) TRAP();
+    if (f->depth == STACK_SIZE)
+    {
+        forth_fail(f, STR_LIT("stack overflow"));
+        return;
+    }
     f->stack[f->depth++] = c;
 }
 
 Cell forth_pop(Forth *f)
 {
-    if (!f->depth) TRAP();
+    if (!f->depth)
+    {
+        forth_fail(f, STR_LIT("stack underflow"));
+        return 0;
+    }
     return f->stack[--f->depth];
+}
+
+void forth_fail(Forth *f, Str msg)
+{
+    if (f->e.len) return;
+    f->e = msg;
 }
 
 bool parse_number(Str word, Cell *out)
@@ -75,10 +92,20 @@ void forth_print_number(Forth *f, Cell n)
 
 bool forth_eval(Forth *f, Str txt)
 {
-    f->input = txt;
+    f->s = txt;
     for (Str w = forth_next_word(f); w.len; w = forth_next_word(f))
     {
         forth_eval_word(f, w);
+        if (f->e.len)
+        {
+            f->sink(f->ctx, w);
+            f->sink(f->ctx, STR_LIT(" ? "));
+            f->sink(f->ctx, f->e);
+            f->sink(f->ctx, STR_LIT("\n"));
+            f->e = (Str){0};
+            f->depth = 0;
+            return false;
+        }
     }
     return true;
 }
@@ -90,7 +117,10 @@ void forth_eval_word(Forth *f, Str w)
     if (str_eq(w, STR_LIT(".")))
     {
         Cell x = forth_pop(f);
-        forth_print_number(f, x);
+        if (!f->e.len)
+        {
+            forth_print_number(f, x);
+        }
     }
     else if (str_eq(w, STR_LIT("+")))
     {
@@ -123,7 +153,7 @@ void forth_eval_word(Forth *f, Str w)
         Cell res = 0;
         if (top == 0)
         {
-            TRAP();
+            forth_fail(f, STR_LIT("division by zero"));
         }
         else if (top == -1)
         {
@@ -143,7 +173,7 @@ void forth_eval_word(Forth *f, Str w)
         Cell res = 0;
         if (top == 0)
         {
-            TRAP();
+            forth_fail(f, STR_LIT("division by zero"));
         }
         else if (top == -1)
         {
@@ -212,23 +242,23 @@ void forth_eval_word(Forth *f, Str w)
     }
     else
     {
-        TRAP();
+        forth_fail(f, STR_LIT("unknown word"));
     }
 }
 
 Str forth_next_word(Forth *f)
 {
-    while (f->input.len && is_space(f->input.val[0]))
+    while (f->s.len && is_space(f->s.val[0]))
     {
-        ++f->input.val;
-        --f->input.len;
+        ++f->s.val;
+        --f->s.len;
     }
-    Str w = f->input;
+    Str w = f->s;
     isz l = 0;
-    while (f->input.len && !is_space(f->input.val[0]))
+    while (f->s.len && !is_space(f->s.val[0]))
     {
-        ++f->input.val;
-        --f->input.len;
+        ++f->s.val;
+        --f->s.len;
         ++l;
     }
     w.len = l;

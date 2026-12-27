@@ -5,6 +5,7 @@ typedef struct Forth Forth;
 typedef void (*Sink)(void *ctx, Str bytes);
 
 typedef i32 Cell;
+typedef u32 UCell;
 
 enum {
     STACK_SIZE = 64
@@ -82,6 +83,69 @@ bool forth_eval(Forth *f, Str txt)
         {
             Cell x = forth_pop(f);
             forth_print_number(f, x);
+        }
+        else if (str_eq(w, STR_LIT("+")))
+        {
+            UCell top  = forth_pop(f);
+            UCell bot  = forth_pop(f);
+            UCell ures = bot + top;
+            Cell  res  = (Cell)ures; 
+            forth_push(f, res);
+        }
+        else if (str_eq(w, STR_LIT("-")))
+        {
+            UCell top  = forth_pop(f);
+            UCell bot  = forth_pop(f);
+            UCell ures = bot - top;
+            Cell  res  = (Cell)ures; 
+            forth_push(f, res);
+        }
+        else if (str_eq(w, STR_LIT("*")))
+        {
+            UCell top  = forth_pop(f);
+            UCell bot  = forth_pop(f);
+            UCell ures = bot * top;
+            Cell  res  = (Cell)ures; 
+            forth_push(f, res);
+        }
+        else if (str_eq(w, STR_LIT("/")))
+        {
+            Cell top = forth_pop(f);
+            Cell bot   = forth_pop(f);
+            Cell res = 0;
+            if (top == 0)
+            {
+                TRAP();
+            }
+            else if (top == -1)
+            {
+                UCell ures = -(UCell)bot;
+                res = (Cell)ures;
+            }
+            else
+            {
+                res = bot / top;
+            }
+            forth_push(f, res);
+        }
+        else if (str_eq(w, STR_LIT("mod")))
+        {
+            Cell top = forth_pop(f);
+            Cell bot   = forth_pop(f);
+            Cell res = 0;
+            if (top == 0)
+            {
+                TRAP();
+            }
+            else if (top == -1)
+            {
+                res = 0;
+            }
+            else
+            {
+                res = bot % top;
+            }
+            forth_push(f, res);
         }
         else if (parses_as_number)
         {

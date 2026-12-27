@@ -147,6 +147,57 @@ bool forth_eval(Forth *f, Str txt)
             }
             forth_push(f, res);
         }
+        else if (str_eq(w, STR_LIT("drop")))
+        {
+            (void)forth_pop(f);
+        }
+        else if (str_eq(w, STR_LIT("dup")))
+        {
+            Cell x = forth_pop(f);
+            for (isz i=0; i<2; ++i)
+                forth_push(f, x);
+        }
+        else if (str_eq(w, STR_LIT("swap")))
+        {
+            Cell top = forth_pop(f);
+            Cell bot = forth_pop(f);
+            forth_push(f, top);
+            forth_push(f, bot);
+        }
+        else if (str_eq(w, STR_LIT("over")))
+        {
+            Cell top = forth_pop(f);
+            Cell bot = forth_pop(f);
+            forth_push(f, bot);
+            forth_push(f, top);
+            forth_push(f, bot);
+        }
+        else if (str_eq(w, STR_LIT("rot")))
+        {
+            Cell top = forth_pop(f);
+            Cell mid = forth_pop(f);
+            Cell bot = forth_pop(f);
+            forth_push(f, mid);
+            forth_push(f, top);
+            forth_push(f, bot);
+        }
+        else if (str_eq(w, STR_LIT("-rot")))
+        {
+            Cell top = forth_pop(f);
+            Cell mid = forth_pop(f);
+            Cell bot = forth_pop(f);
+            forth_push(f, top);
+            forth_push(f, bot);
+            forth_push(f, mid);
+        }
+        else if (str_eq(w, STR_LIT(".s")))
+        {
+            for (isz i=0; i<f->depth; ++i)
+            {
+                Cell x = f->stack[i];
+                forth_print_number(f, x);
+            }
+        }
         else if (parses_as_number)
         {
             forth_push(f, out);

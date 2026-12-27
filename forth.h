@@ -24,7 +24,16 @@ enum {
     X(SWAP, "swap")\
     X(OVER, "over")\
     X(ROT,  "rot")\
-    X(LROT, "-rot")
+    X(LROT, "-rot")\
+    X(EQ,   "=")\
+    X(NEQ,  "<>")\
+    X(LT,   "<")\
+    X(GT,   ">")\
+    X(LEQ,  "<=")\
+    X(GEQ,  ">=")\
+    X(ZERO, "0=")\
+    X(NEG,  "0<")\
+    X(POS,  "0>")
 
 enum {
 #define X(id, name) P_##id,
@@ -150,6 +159,11 @@ bool forth_eval(Forth *f, Str txt)
         }
     }
     return true;
+}
+
+Cell c_to_forth_bool(bool b)
+{
+    return b ? -1 : 0;
 }
 
 void forth_primitive(Forth *f, isz p)
@@ -291,6 +305,75 @@ void forth_primitive(Forth *f, isz p)
         }
         break;
     }
+    case P_EQ:
+    {
+        Cell top = forth_pop(f);
+        Cell bot = forth_pop(f);
+        bool res = bot == top;
+        forth_push(f, c_to_forth_bool(res));
+        break;
+    }
+    case P_NEQ:
+    {
+        Cell top = forth_pop(f);
+        Cell bot = forth_pop(f);
+        bool res = bot != top;
+        forth_push(f, c_to_forth_bool(res));
+        break;
+    }
+    case P_LT:
+    {
+        Cell top = forth_pop(f);
+        Cell bot = forth_pop(f);
+        bool res = bot < top;
+        forth_push(f, c_to_forth_bool(res));
+        break;
+    }
+    case P_GT:
+    {
+        Cell top = forth_pop(f);
+        Cell bot = forth_pop(f);
+        bool res = bot > top;
+        forth_push(f, c_to_forth_bool(res));
+        break;
+    }
+    case P_LEQ:
+    {
+        Cell top = forth_pop(f);
+        Cell bot = forth_pop(f);
+        bool res = bot <= top;
+        forth_push(f, c_to_forth_bool(res));
+        break;
+    }
+    case P_GEQ:
+    {
+        Cell top = forth_pop(f);
+        Cell bot = forth_pop(f);
+        bool res = bot >= top;
+        forth_push(f, c_to_forth_bool(res));
+        break;
+    }
+    case P_ZERO:
+    {
+        Cell top = forth_pop(f);
+        bool res = 0 == top;
+        forth_push(f, c_to_forth_bool(res));
+        break;
+    }
+    case P_NEG:
+    {
+        Cell top = forth_pop(f);
+        bool res = 0 > top;
+        forth_push(f, c_to_forth_bool(res));
+        break;
+    }
+    case P_POS:
+    {
+        Cell top = forth_pop(f);
+        bool res = 0 < top;
+        forth_push(f, c_to_forth_bool(res));
+        break;
+    }
     default: TRAP();
     }
 }
@@ -299,12 +382,11 @@ void forth_eval_word(Forth *f, Str w)
 {
     Cell out = 0;
     isz primitive_idx = primitive_find_index(w);
-    bool parses_as_number = parse_number(w, &out);
     if (primitive_idx >= 0)
     {
         forth_primitive(f, primitive_idx);
     }
-    else if (parses_as_number)
+    else if (parse_number(w, &out))
     {
         forth_push(f, out);
     }

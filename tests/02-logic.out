@@ -1,0 +1,9 @@
+2 7 5  ok
+-1 0 -6  ok
+-1 0 0  ok
+16 -2147483648 5  ok
+16 15 2147483647  ok
+0 0 0 0  ok
+and ? stack underflow
+invert ? stack underflow
+lshift ? stack underflow

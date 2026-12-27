@@ -1,8 +1,12 @@
 #!/bin/sh
 fail=0
 for in in tests/*.in; do
-    ./j4th < "$in" | diff - "${in%.in}.out" || { echo "FAIL $in"; fail=1; }
+    out="${in%.in}.out"
+    ./j4th < "$in" | cmp -s - "$out" && continue
+    fail=1
+    echo "FAIL $in"
+    ./j4th < "$in" | paste "$in" - "$out" | awk -F '\t' '
+        $2 != $3 { print "  " $1; print "    got:  " $2; print "    want: " $3 }'
 done
 [ $fail -eq 0 ] && echo "all passed"
 exit $fail
-

@@ -12,28 +12,34 @@ enum {
 };
 
 #define PRIMITIVE_WORDS\
-    X(POP,  ".")\
-    X(SHOW, ".s")\
-    X(ADD,  "+")\
-    X(SUB,  "-")\
-    X(MUL,  "*")\
-    X(DIV,  "/")\
-    X(MOD,  "mod")\
-    X(DROP, "drop")\
-    X(DUP,  "dup")\
-    X(SWAP, "swap")\
-    X(OVER, "over")\
-    X(ROT,  "rot")\
-    X(LROT, "-rot")\
-    X(EQ,   "=")\
-    X(NEQ,  "<>")\
-    X(LT,   "<")\
-    X(GT,   ">")\
-    X(LEQ,  "<=")\
-    X(GEQ,  ">=")\
-    X(ZERO, "0=")\
-    X(NEG,  "0<")\
-    X(POS,  "0>")
+    X(POP,   ".")\
+    X(SHOW,  ".s")\
+    X(ADD,   "+")\
+    X(SUB,   "-")\
+    X(MUL,   "*")\
+    X(DIV,   "/")\
+    X(MOD,   "mod")\
+    X(DROP,  "drop")\
+    X(DUP,   "dup")\
+    X(SWAP,  "swap")\
+    X(OVER,  "over")\
+    X(ROT,   "rot")\
+    X(LROT,  "-rot")\
+    X(EQ,    "=")\
+    X(NEQ,   "<>")\
+    X(LT,    "<")\
+    X(GT,    ">")\
+    X(LEQ,   "<=")\
+    X(GEQ,   ">=")\
+    X(ZERO,  "0=")\
+    X(NEG,   "0<")\
+    X(POS,   "0>")\
+    X(AND,   "and")\
+    X(OR,    "or")\
+    X(XOR,   "xor")\
+    X(INVERT, "invert")\
+    X(LSHIFT, "lshift")\
+    X(RSHIFT, "rshift")
 
 enum {
 #define X(id, name) P_##id,
@@ -372,6 +378,53 @@ void forth_primitive(Forth *f, isz p)
         Cell top = forth_pop(f);
         bool res = 0 < top;
         forth_push(f, c_to_forth_bool(res));
+        break;
+    }
+    case P_AND:
+    {
+        Cell top = forth_pop(f);
+        Cell bot = forth_pop(f);
+        Cell res = top & bot;
+        forth_push(f, res);
+        break;
+    }
+    case P_OR:
+    {
+        Cell top = forth_pop(f);
+        Cell bot = forth_pop(f);
+        Cell res = top | bot;
+        forth_push(f, res);
+        break;
+    }
+    case P_XOR:
+    {
+        Cell top = forth_pop(f);
+        Cell bot = forth_pop(f);
+        Cell res = top ^ bot;
+        forth_push(f, res);
+        break;
+    }
+    case P_INVERT:
+    {
+        Cell top = forth_pop(f);
+        Cell res = ~top;
+        forth_push(f, res);
+        break;
+    }
+    case P_LSHIFT:
+    {
+        UCell top = forth_pop(f);
+        UCell bot = forth_pop(f);
+        Cell res = top < 32 ? bot << top : 0;
+        forth_push(f, res);
+        break;
+    }
+    case P_RSHIFT:
+    {
+        UCell top = forth_pop(f);
+        UCell bot = forth_pop(f);
+        Cell res = top < 32 ? bot >> top : 0;
+        forth_push(f, res);
         break;
     }
     default: TRAP();

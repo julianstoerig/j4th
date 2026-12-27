@@ -1,0 +1,9 @@
+6 3 and . 6 3 or . 6 3 xor .
+0 invert . -1 invert . 5 invert .
+1 2 < 3 4 < and . 1 2 < 4 3 < and . 1 2 < invert .
+1 4 lshift . 1 31 lshift . 5 0 lshift .
+256 4 rshift . -1 28 rshift . -1 1 rshift .
+1 32 lshift . -1 32 rshift . 1 -1 lshift . -1 -1 rshift .
+1 and
+invert
+1 lshift

@@ -4,15 +4,27 @@
 typedef struct Forth Forth;
 typedef void (*Sink)(void *ctx, Str bytes);
 
+typedef i32 Cell;
+
+enum {
+    STACK_SIZE = 64
+};
+
 struct Forth {
     Str  input;
     Sink sink;
+    Cell stack[STACK_SIZE];
+    isz depth;
     void *ctx;
 };
 
 void forth_init(Forth *f, u08 *mem, isz size, Sink sink, void *ctx);
 bool forth_eval(Forth *f, Str txt);
 Str forth_next_word(Forth *f);
+void forth_push(Forth *f, Cell c);
+Cell forth_pop(Forth *f);
+bool parse_number(Str word, Cell *out);
+void forth_print_number(Forth *f, Cell n);
 
 #ifdef  FORTH_IMPLEMENTATION
 void forth_init(Forth *f, u08 *mem, isz size, Sink sink, void *ctx)
@@ -21,7 +33,42 @@ void forth_init(Forth *f, u08 *mem, isz size, Sink sink, void *ctx)
     UNUSED(size);
     f->input = (Str){0};
     f->sink  = sink;
+    f->depth = 0;
     f->ctx   = ctx;
+}
+
+void forth_push(Forth *f, Cell c)
+{
+    if (f->depth == STACK_SIZE) TRAP();
+    f->stack[f->depth++] = c;
+}
+
+Cell forth_pop(Forth *f)
+{
+    if (!f->depth) TRAP();
+    return f->stack[--f->depth];
+}
+
+bool parse_number(Str word, Cell *out)
+{
+    i64 t = 0;
+    bool success = parse_i64(&word, &t);
+    if (INT32_MIN <= t && t <= INT32_MAX && success && !word.len)
+    {
+        *out = (Cell)t;
+        return true;
+    }
+    return false;
+}
+
+void forth_print_number(Forth *f, Cell n)
+{
+#define PRINT_NUMBER_BUF_SIZE 256
+    u08 buf[PRINT_NUMBER_BUF_SIZE] = {0};
+    i64 x = n;
+    Str s = fmt_i64(buf, PRINT_NUMBER_BUF_SIZE, x);
+    f->sink(f->ctx, s);
+    f->sink(f->ctx, STR_LIT(" "));
 }
 
 bool forth_eval(Forth *f, Str txt)
@@ -29,8 +76,21 @@ bool forth_eval(Forth *f, Str txt)
     f->input = txt;
     for (Str w = forth_next_word(f); w.len; w = forth_next_word(f))
     {
-        f->sink(f->ctx, w);
-        f->sink(f->ctx, STR_LIT("\n"));
+        Cell out = 0;
+        bool parses_as_number = parse_number(w, &out);
+        if (str_eq(w, STR_LIT(".")))
+        {
+            Cell x = forth_pop(f);
+            forth_print_number(f, x);
+        }
+        else if (parses_as_number)
+        {
+            forth_push(f, out);
+        }
+        else
+        {
+            TRAP();
+        }
     }
     return true;
 }

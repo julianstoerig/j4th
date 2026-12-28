@@ -11,35 +11,38 @@ enum {
     STACK_SIZE = 64
 };
 
-#define PRIMITIVE_WORDS\
-    X(POP,   ".")\
-    X(SHOW,  ".s")\
-    X(ADD,   "+")\
-    X(SUB,   "-")\
-    X(MUL,   "*")\
-    X(DIV,   "/")\
-    X(MOD,   "mod")\
-    X(DROP,  "drop")\
-    X(DUP,   "dup")\
-    X(SWAP,  "swap")\
-    X(OVER,  "over")\
-    X(ROT,   "rot")\
-    X(LROT,  "-rot")\
-    X(EQ,    "=")\
-    X(NEQ,   "<>")\
-    X(LT,    "<")\
-    X(GT,    ">")\
-    X(LEQ,   "<=")\
-    X(GEQ,   ">=")\
-    X(ZERO,  "0=")\
-    X(NEG,   "0<")\
-    X(POS,   "0>")\
-    X(AND,   "and")\
-    X(OR,    "or")\
-    X(XOR,   "xor")\
-    X(INVERT, "invert")\
-    X(LSHIFT, "lshift")\
-    X(RSHIFT, "rshift")
+#define PRIMITIVE_WORDS    \
+    X(POP,        ".")     \
+    X(SHOW,       ".s")    \
+    X(ADD,        "+")     \
+    X(SUB,        "-")     \
+    X(MUL,        "*")     \
+    X(DIV,        "/")     \
+    X(MOD,        "mod")   \
+    X(DROP,       "drop")  \
+    X(DUP,        "dup")   \
+    X(SWAP,       "swap")  \
+    X(OVER,       "over")  \
+    X(ROT,        "rot")   \
+    X(LROT,       "-rot")  \
+    X(EQ,         "=")     \
+    X(NEQ,        "<>")    \
+    X(LT,         "<")     \
+    X(GT,         ">")     \
+    X(LEQ,        "<=")    \
+    X(GEQ,        ">=")    \
+    X(ZERO,       "0=")    \
+    X(NEG,        "0<")    \
+    X(POS,        "0>")    \
+    X(AND,        "and")   \
+    X(OR,         "or")    \
+    X(XOR,        "xor")   \
+    X(INVERT,     "invert")\
+    X(LSHIFT,     "lshift")\
+    X(RSHIFT,     "rshift")\
+    X(TEST_OPEN,  "T{")    \
+    X(TEST_ARROW, "->")    \
+    X(TEST_CLOSE, "}T")
 
 enum {
 #define X(id, name) P_##id,
@@ -58,6 +61,8 @@ isz primitive_find_index(Str w);
 
 struct Forth {
     Cell stack[STACK_SIZE];
+    Cell got[STACK_SIZE];
+    isz got_depth;
     Str s; // remaining program
     Str e; // string representation of the current error, if any
     Sink sink;
@@ -170,6 +175,16 @@ bool forth_eval(Forth *f, Str txt)
 Cell c_to_forth_bool(bool b)
 {
     return b ? -1 : 0;
+}
+
+bool stacks_equal(Cell *a, isz a_n, Cell *b, isz b_n)
+{
+    if (a_n != b_n)
+        return false;
+    for (isz i=0; i<a_n; ++i)
+        if (a[i] != b[i])
+            return false;
+    return true;
 }
 
 void forth_primitive(Forth *f, isz p)
@@ -425,6 +440,41 @@ void forth_primitive(Forth *f, isz p)
         UCell bot = forth_pop(f);
         Cell res = top < 32 ? bot >> top : 0;
         forth_push(f, res);
+        break;
+    }
+    case P_TEST_OPEN:
+    {
+        f->got_depth = 0;
+        f->depth     = 0;
+        break;
+    }
+    case P_TEST_ARROW:
+    {
+        for (isz i=0; i<f->depth; ++i)
+        {
+            f->got[i] = f->stack[i];
+        }
+        f->got_depth = f->depth;
+        f->depth     = 0;
+        break;
+    }
+    case P_TEST_CLOSE:
+    {
+        if (stacks_equal(f->stack, f->depth, f->got, f->got_depth))
+        {
+            f->depth = 0;
+        }
+        else
+        {
+            f->sink(f->ctx, STR_LIT("expected:\n"));
+            for (isz i=0; i<f->depth; ++i)
+                forth_print_number(f, f->stack[i]);
+            f->sink(f->ctx, STR_LIT("\ngot:\n"));
+            for (isz i=0; i<f->got_depth; ++i)
+                forth_print_number(f, f->got[i]);
+            f->sink(f->ctx, STR_LIT("\n"));
+            forth_fail(f, STR_LIT("wrong result"));
+        }
         break;
     }
     default: TRAP();

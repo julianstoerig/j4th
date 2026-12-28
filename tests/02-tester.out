@@ -1,0 +1,43 @@
+ ok
+ ok
+expected:
+4 
+got:
+3 
+}T ? wrong result
+expected:
+1 
+got:
+1 2 
+}T ? wrong result
+expected:
+1 2 
+got:
+1 
+}T ? wrong result
+expected:
+
+got:
+1 
+}T ? wrong result
+expected:
+1 
+got:
+
+}T ? wrong result
+expected:
+2 1 
+got:
+1 2 
+}T ? wrong result
+ ok
+expected:
+3 
+got:
+
+}T ? wrong result
+ ok
+/ ? division by zero
+ ok
+. ? stack underflow
+7  ok

@@ -130,6 +130,14 @@ is `0`, true is `-1`.
 | `.`  | `a --` | remove the top number and print it        |
 | `.s` | `--`   | print the whole stack without changing it |
 
+### Testing
+
+| Word | Stack              | Description                                |
+| ---- | ------------------ | ------------------------------------------ |
+|`T{`  | `[any] -- [empty]` | Empties the stack to prepare for the test  |
+|`->`  | `[any] -- [empty]` | Create a copy of the stack and reset it    |
+|`}T`  | `[any] -- [empty]` | Compare copy to expected stack, print both |
+
 ## Errors
 
 An error names the word that failed, empties the stack and returns to the

@@ -4,40 +4,134 @@ expected:
 4 
 got:
 3 
+
+ERROR:
+Traceback:
+T{        
+1         1 
+2         1 2 
++         3 
+->        
+4         4 
 }T ? wrong result
 expected:
 1 
 got:
 1 2 
+
+ERROR:
+Traceback:
+T{        
+1         1 
+2         1 2 
+->        
+1         1 
 }T ? wrong result
 expected:
 1 2 
 got:
 1 
+
+ERROR:
+Traceback:
+T{        
+1         1 
+->        
+1         1 
+2         1 2 
 }T ? wrong result
 expected:
 
 got:
 1 
+
+ERROR:
+Traceback:
+T{        
+1         1 
+->        
 }T ? wrong result
 expected:
 1 
 got:
 
+
+ERROR:
+Traceback:
+T{        
+->        
+1         1 
 }T ? wrong result
 expected:
 2 1 
 got:
 1 2 
+
+ERROR:
+Traceback:
+T{        
+1         1 
+2         1 2 
+->        
+2         2 
+1         2 1 
 }T ? wrong result
  ok
 expected:
 3 
 got:
 
+
+ERROR:
+Traceback:
+T{        
+3         3 
 }T ? wrong result
  ok
+
+ERROR:
+Traceback:
+T{        
+1         1 
+0         1 0 
 / ? division by zero
  ok
+
+ERROR:
+Traceback:
+T{        
+1         1 
+->        
+1         1 
+}T        
 . ? stack underflow
 7  ok
+expected:
+0 
+got:
+-2147483648 
+
+ERROR:
+Traceback:
+T{        
+2147483647 2147483647 
+invert    -2147483648 
+->        
+0         0 
+}T ? wrong result
+ ok
+ ok
+expected:
+4 
+got:
+3 
+
+ERROR:
+Traceback:
+T{        
+1         1 
+2         1 2 
++         3 
+->        
+4         4 
+}T ? wrong result

@@ -1,11 +1,49 @@
+
+ERROR:
+Traceback:
 + ? stack underflow
+
+ERROR:
+Traceback:
+1         1 
+0         1 0 
 / ? division by zero
+
+ERROR:
+Traceback:
+1         1 
+0         1 0 
 mod ? division by zero
+
+ERROR:
+Traceback:
 / ? stack underflow
+
+ERROR:
+Traceback:
 foo ? unknown word
+
+ERROR:
+Traceback:
 12x ? unknown word
+
+ERROR:
+Traceback:
 2147483648 ? unknown word
+
+ERROR:
+Traceback:
+1         1 
+2         1 2 
 foo ? unknown word
+
+ERROR:
+Traceback:
 . ? stack underflow
-1 foo ? unknown word
+1 
+ERROR:
+Traceback:
+1         1 
+.         
+foo ? unknown word
 5  ok

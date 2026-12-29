@@ -10,15 +10,12 @@
 -1 0 0  ok
 0 0 -1  ok
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 = ? stack underflow
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 1         1 
 < ? stack underflow
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 0= ? stack underflow

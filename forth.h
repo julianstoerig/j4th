@@ -171,10 +171,17 @@ bool forth_eval(Forth *f, Str txt)
 		forth_eval_word(f, w);
 		if (f->e.len)
 		{
-			f->sink(f->ctx, STR_LIT("\nERROR:\nTraceback:\n"));
+			f->sink(f->ctx, STR_LIT("\n[ERROR] Traceback:\n"));
+			if (f->trace_n > TRACE_SIZE)
+				f->sink(f->ctx, STR_LIT("...\n"));
 			Str lpadding = STR_LIT("                "); // 16 ' '
-			for (isz i=0; i<f->trace_n; ++i)
+			isz rows_to_print = f->trace_n;
+			if (rows_to_print > TRACE_SIZE) rows_to_print = TRACE_SIZE;
+			isz oldest_row = 0;
+			if (f->trace_n > TRACE_SIZE) oldest_row = f->trace_n % TRACE_SIZE;
+			for (isz _i=0; _i<rows_to_print; ++_i)
 			{
+				isz i = (oldest_row + _i) % TRACE_SIZE;
 				isz npadding = 10 - f->trace[i].w.len;
 				if (npadding < 1) npadding = 1;
 				lpadding.len = npadding;
@@ -199,16 +206,13 @@ bool forth_eval(Forth *f, Str txt)
 		}
 		else
 		{
-			if (f->trace_n < TRACE_SIZE)
+			TraceRow *row = &f->trace[f->trace_n++ % TRACE_SIZE];
+			row->w = w;
+			row->stack_n = f->stack_n;
+			if (row->stack_n > TRACE_WIDTH) row->stack_n = TRACE_WIDTH;
+			for (isz i=0; i<row->stack_n; ++i)
 			{
-				TraceRow *row = &f->trace[f->trace_n++];
-				row->w = w;
-				row->stack_n = f->stack_n;
-				if (row->stack_n > TRACE_WIDTH) row->stack_n = TRACE_WIDTH;
-				for (isz i=0; i<row->stack_n; ++i)
-				{
-					row->stack[i] = f->stack[i];
-				}
+				row->stack[i] = f->stack[i];
 			}
 		}
 	}

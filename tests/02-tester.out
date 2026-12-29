@@ -5,8 +5,7 @@ expected:
 got:
 3 
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 T{        
 1         1 
 2         1 2 
@@ -19,8 +18,7 @@ expected:
 got:
 1 2 
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 T{        
 1         1 
 2         1 2 
@@ -32,8 +30,7 @@ expected:
 got:
 1 
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 T{        
 1         1 
 ->        
@@ -45,8 +42,7 @@ expected:
 got:
 1 
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 T{        
 1         1 
 ->        
@@ -56,8 +52,7 @@ expected:
 got:
 
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 T{        
 ->        
 1         1 
@@ -67,8 +62,7 @@ expected:
 got:
 1 2 
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 T{        
 1         1 
 2         1 2 
@@ -82,23 +76,20 @@ expected:
 got:
 
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 T{        
 3         3 
 }T ? wrong result
  ok
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 T{        
 1         1 
 0         1 0 
 / ? division by zero
  ok
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 T{        
 1         1 
 ->        
@@ -111,8 +102,7 @@ expected:
 got:
 -2147483648 
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 T{        
 2147483647 2147483647 
 invert    -2147483648 
@@ -126,8 +116,7 @@ expected:
 got:
 3 
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 T{        
 1         1 
 2         1 2 

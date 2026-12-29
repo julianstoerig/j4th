@@ -5,16 +5,13 @@
 16 15 2147483647  ok
 0 0 0 0  ok
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 1         1 
 and ? stack underflow
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 invert ? stack underflow
 
-ERROR:
-Traceback:
+[ERROR] Traceback:
 1         1 
 lshift ? stack underflow

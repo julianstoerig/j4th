@@ -1,4 +1,4 @@
-CFLAGS = -std=c11 -g3 -Wall -Wextra -Wconversion -Wno-sign-conversion
+CFLAGS = -std=c99 -ggdb -Wall -Wextra -Wconversion -Wno-sign-conversion
 SAN    = -fsanitize=address,undefined
 CORE   = -ffreestanding -nostdlib -DBASE_IMPLEMENTATION -DFORTH_IMPLEMENTATION
 

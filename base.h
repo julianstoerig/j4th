@@ -23,7 +23,7 @@ bool str_eq(Str a, Str b);
 #define UNUSED(x) (void)x
 #define TRAP()  __builtin_trap()
 #define TODO(s) TRAP()
-#define assert(c) ((c) ? 0 : TRAP())
+#define assert(c) ((c) ? (void)0 : TRAP())
 
 bool parse_i64(Str *s, i64 *out);
 Str fmt_i64(u08 *buf, isz len, i64 x);

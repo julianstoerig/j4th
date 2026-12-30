@@ -2,30 +2,24 @@
 #include "base.h"
 #define FORTH_IMPLEMENTATION
 #include "forth.h"
-#include <stdio.h>
-#include <string.h>
+#define PLATFORM_IMPLEMENTATION
+#include "platform_pc.h"
 
-void sink_stdout(void *ctx, Str s) {
-	UNUSED(ctx);
-	fwrite(s.val, sizeof(s.val[0]), s.len, stdout);
-}
+static u08 memory[PLATFORM_MEMORY];
 
-int main(void)
+int main(int argc, char **argv)
 {
 	Forth f = {0};
-	forth_init(&f, NULL, 0, sink_stdout, NULL);
+	forth_init(&f, memory, PLATFORM_MEMORY, platform_write, NULL);
+	platform_init(argc, argv);
 
-#define BUF_SIZE 4096
-	char buf[BUF_SIZE] = {0};
-	char *s = 0;
-	while ((s = fgets(buf, BUF_SIZE, stdin)))
+	Str line = {0};
+	while (platform_read_line(&line))
 	{
-		isz l = strlen(s);
-		Str txt = {.val = (u08*)s, .len = l};
-		bool ok = forth_eval(&f, txt);
+		bool ok = forth_eval(&f, line);
 		if (ok)
 		{
-			f.sink(f.ctx, STR_LIT(" ok\n"));
+			platform_write(NULL, STR_LIT(" ok\n"));
 		}
 	}
 }

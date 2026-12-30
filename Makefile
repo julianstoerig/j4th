@@ -2,7 +2,7 @@ CFLAGS = -std=c99 -ggdb -Wall -Wextra -Wconversion -Wno-sign-conversion
 SAN    = -fsanitize=address,undefined
 CORE   = -ffreestanding -nostdlib -DBASE_IMPLEMENTATION -DFORTH_IMPLEMENTATION
 
-j4th: main.c forth.h base.h Makefile
+j4th: main.c platform_pc.h forth.h base.h Makefile
 	gcc $(CFLAGS) $(SAN) -o $@ main.c
 
 test_base: test_base.c base.h Makefile

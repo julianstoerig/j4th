@@ -74,7 +74,6 @@ isz vm_depth(const VM *vm)
 
 Cell vm_cell(const VM *vm, isz idx)
 {
-	assert(idx < vm->depth);
 	assert(0 <= idx && idx < vm->depth);
 	Cell cell = vm->stack[idx];
 	return cell;

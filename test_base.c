@@ -1,5 +1,3 @@
-#include <assert.h>
-
 #define BASE_IMPLEMENTATION
 #include "base.h"
 

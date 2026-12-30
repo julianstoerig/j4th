@@ -1,8 +1,10 @@
 #define BASE_IMPLEMENTATION
-#include "base.h"
+#define VM_IMPLEMENTATION
 #define FORTH_IMPLEMENTATION
-#include "forth.h"
 #define PLATFORM_IMPLEMENTATION
+#include "base.h"
+#include "vm.h"
+#include "forth.h"
 #include "platform_pc.h"
 
 static u08 memory[PLATFORM_MEMORY];
@@ -10,8 +12,8 @@ static u08 memory[PLATFORM_MEMORY];
 int main(int argc, char **argv)
 {
 	Forth f = {0};
-	forth_init(&f, memory, PLATFORM_MEMORY, platform_write, NULL);
 	platform_init(argc, argv);
+	forth_init(&f, memory, PLATFORM_MEMORY, platform_write, NULL);
 
 	Str line = {0};
 	while (platform_read_line(&line))

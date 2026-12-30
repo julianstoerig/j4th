@@ -39,9 +39,9 @@ bool platform_read_line(Str *line)
 	line->val = line_buf;
 	line->len = strlen((const char *)line_buf);
 
-	// If the user supplies a line longer than PLATFORM_LINE_SIZE we must reject
-	// it here by checking if the given string ends on a newline.
-	// Iff it does not, the line is overlong and its rest is discarded.
+	// If the user supplies a line longer than PLATFORM_LINE_SIZE we must
+	// identify it here by checking if the given string ends on a newline.
+	// If it does not, the line is overlong and its rest is discarded.
 	bool is_new_line = line->len==0 || line_buf[line->len-1] == '\n';
 	if (!is_new_line)
 	{

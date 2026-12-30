@@ -1,14 +1,11 @@
 #pragma once 
 #include "base.h"
+#include "vm.h"
 
 typedef struct Forth Forth;
 typedef void (*Sink)(void *ctx, Str bytes);
 
-typedef i32 Cell;
-typedef u32 UCell;
-
 enum {
-	STACK_SIZE  = 64,
 	TRACE_SIZE  = 16,
 	TRACE_WIDTH = 16,
 };
@@ -20,15 +17,13 @@ typedef struct {
 } TraceRow;
 
 struct Forth {
+	VM vm;
 	TraceRow trace[TRACE_SIZE];
 	isz  trace_n;
-	Cell stack[STACK_SIZE];
 	Cell got[STACK_SIZE];
 	isz got_depth;
 	Str s; // remaining program
-	Str e; // string representation of the current error, if any
 	Sink sink;
-	isz stack_n;
 	void *ctx;
 };
 
@@ -80,13 +75,10 @@ static const Str primitive_names[] = {
 
 isz primitive_find_index(Str w);
 
-void forth_init(Forth *f, u08 *mem, isz size, Sink sink, void *ctx);
+void forth_init(Forth *f, u08 *mem, Cell size, Sink sink, void *ctx);
 bool forth_eval(Forth *f, Str txt);
 void forth_eval_word(Forth *f, Str w);
 Str forth_next_word(Forth *f);
-void forth_push(Forth *f, Cell c);
-Cell forth_pop(Forth *f);
-void forth_fail(Forth *f, Str msg);
 bool parse_number(Str word, Cell *out);
 void forth_print_number(Forth *f, Cell n);
 
@@ -103,41 +95,14 @@ isz primitive_find_index(Str w)
 	return -1;
 }
 
-void forth_init(Forth *f, u08 *mem, isz size, Sink sink, void *ctx)
+void forth_init(Forth *f, u08 *mem, Cell size, Sink sink, void *ctx)
 {
 	UNUSED(mem);
 	UNUSED(size);
+	vm_init(&f->vm, mem, size, 0, NULL, ctx);
 	f->s = (Str){0};
-	f->e = (Str){0};
 	f->sink  = sink;
-	f->stack_n = 0;
 	f->ctx   = ctx;
-}
-
-void forth_push(Forth *f, Cell c)
-{
-	if (f->stack_n == STACK_SIZE)
-	{
-		forth_fail(f, STR_LIT("stack overflow"));
-		return;
-	}
-	f->stack[f->stack_n++] = c;
-}
-
-Cell forth_pop(Forth *f)
-{
-	if (!f->stack_n)
-	{
-		forth_fail(f, STR_LIT("stack underflow"));
-		return 0;
-	}
-	return f->stack[--f->stack_n];
-}
-
-void forth_fail(Forth *f, Str msg)
-{
-	if (f->e.len) return;
-	f->e = msg;
 }
 
 bool parse_number(Str word, Cell *out)
@@ -169,7 +134,7 @@ bool forth_eval(Forth *f, Str txt)
 	for (Str w=forth_next_word(f); w.len; w=forth_next_word(f))
 	{
 		forth_eval_word(f, w);
-		if (f->e.len)
+		if (vm_error(&f->vm).len)
 		{
 			f->sink(f->ctx, STR_LIT("\n[ERROR] Traceback:\n"));
 			if (f->trace_n > TRACE_SIZE)
@@ -198,21 +163,20 @@ bool forth_eval(Forth *f, Str txt)
 
 			f->sink(f->ctx, w);
 			f->sink(f->ctx, STR_LIT(" ? "));
-			f->sink(f->ctx, f->e);
+			f->sink(f->ctx, vm_error(&f->vm));
 			f->sink(f->ctx, STR_LIT("\n"));
-			f->e = (Str){0};
-			f->stack_n = 0;
+			vm_clear(&f->vm);
 			return false;
 		}
 		else
 		{
 			TraceRow *row = &f->trace[f->trace_n++ % TRACE_SIZE];
 			row->w = w;
-			row->stack_n = f->stack_n;
+			row->stack_n = vm_depth(&f->vm);
 			if (row->stack_n > TRACE_WIDTH) row->stack_n = TRACE_WIDTH;
 			for (isz i=0; i<row->stack_n; ++i)
 			{
-				row->stack[i] = f->stack[i];
+				row->stack[i] = vm_cell(&f->vm, i);
 			}
 		}
 	}
@@ -224,12 +188,12 @@ Cell c_to_forth_bool(bool b)
 	return b ? -1 : 0;
 }
 
-bool stacks_equal(Cell *a, isz a_n, Cell *b, isz b_n)
+bool stacks_equal(const VM *vm, Cell *b, isz b_n)
 {
-	if (a_n != b_n)
+	if (vm_depth(vm) != b_n)
 		return false;
-	for (isz i=0; i<a_n; ++i)
-		if (a[i] != b[i])
+	for (isz i=0; i<b_n; ++i)
+		if (vm_cell(vm, i) != b[i])
 			return false;
 	return true;
 }
@@ -240,8 +204,8 @@ void forth_primitive(Forth *f, isz p)
 	{
 	case P_POP:
 	{
-		Cell x = forth_pop(f);
-		if (!f->e.len)
+		Cell x = vm_pop(&f->vm);
+		if (!vm_error(&f->vm).len)
 		{
 			forth_print_number(f, x);
 		}
@@ -249,39 +213,39 @@ void forth_primitive(Forth *f, isz p)
 	}
 	case P_ADD:
 	{
-		UCell top  = forth_pop(f);
-		UCell bot  = forth_pop(f);
+		UCell top  = vm_pop(&f->vm);
+		UCell bot  = vm_pop(&f->vm);
 		UCell ures = bot + top;
 		Cell  res  = (Cell)ures; 
-		forth_push(f, res);
+		vm_push(&f->vm, res);
 		break;
 	}
 	case P_SUB:
 	{
-		UCell top  = forth_pop(f);
-		UCell bot  = forth_pop(f);
+		UCell top  = vm_pop(&f->vm);
+		UCell bot  = vm_pop(&f->vm);
 		UCell ures = bot - top;
 		Cell  res  = (Cell)ures; 
-		forth_push(f, res);
+		vm_push(&f->vm, res);
 		break;
 	}
 	case P_MUL:
 	{
-		UCell top  = forth_pop(f);
-		UCell bot  = forth_pop(f);
+		UCell top  = vm_pop(&f->vm);
+		UCell bot  = vm_pop(&f->vm);
 		UCell ures = bot * top;
 		Cell  res  = (Cell)ures; 
-		forth_push(f, res);
+		vm_push(&f->vm, res);
 		break;
 	}
 	case P_DIV:
 	{
-		Cell top = forth_pop(f);
-		Cell bot   = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
+		Cell bot   = vm_pop(&f->vm);
 		Cell res = 0;
 		if (top == 0)
 		{
-			forth_fail(f, STR_LIT("division by zero"));
+			vm_fail(&f->vm, STR_LIT("division by zero"));
 		}
 		else if (top == -1)
 		{
@@ -292,17 +256,17 @@ void forth_primitive(Forth *f, isz p)
 		{
 			res = bot / top;
 		}
-		forth_push(f, res);
+		vm_push(&f->vm, res);
 		break;
 	}
 	case P_MOD:
 	{
-		Cell top = forth_pop(f);
-		Cell bot   = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
+		Cell bot   = vm_pop(&f->vm);
 		Cell res = 0;
 		if (top == 0)
 		{
-			forth_fail(f, STR_LIT("division by zero"));
+			vm_fail(&f->vm, STR_LIT("division by zero"));
 		}
 		else if (top == -1)
 		{
@@ -312,215 +276,215 @@ void forth_primitive(Forth *f, isz p)
 		{
 			res = bot % top;
 		}
-		forth_push(f, res);
+		vm_push(&f->vm, res);
 		break;
 	}
 	case P_DROP:
 	{
-		(void)forth_pop(f);
+		(void)vm_pop(&f->vm);
 		break;
 	}
 	case P_DUP:
 	{
-		Cell x = forth_pop(f);
+		Cell x = vm_pop(&f->vm);
 		for (isz i=0; i<2; ++i)
-			forth_push(f, x);
+			vm_push(&f->vm, x);
 		break;
 	}
 	case P_SWAP:
 	{
-		Cell top = forth_pop(f);
-		Cell bot = forth_pop(f);
-		forth_push(f, top);
-		forth_push(f, bot);
+		Cell top = vm_pop(&f->vm);
+		Cell bot = vm_pop(&f->vm);
+		vm_push(&f->vm, top);
+		vm_push(&f->vm, bot);
 		break;
 	}
 	case P_OVER:
 	{
-		Cell top = forth_pop(f);
-		Cell bot = forth_pop(f);
-		forth_push(f, bot);
-		forth_push(f, top);
-		forth_push(f, bot);
+		Cell top = vm_pop(&f->vm);
+		Cell bot = vm_pop(&f->vm);
+		vm_push(&f->vm, bot);
+		vm_push(&f->vm, top);
+		vm_push(&f->vm, bot);
 		break;
 	}
 	case P_ROT:
 	{
-		Cell top = forth_pop(f);
-		Cell mid = forth_pop(f);
-		Cell bot = forth_pop(f);
-		forth_push(f, mid);
-		forth_push(f, top);
-		forth_push(f, bot);
+		Cell top = vm_pop(&f->vm);
+		Cell mid = vm_pop(&f->vm);
+		Cell bot = vm_pop(&f->vm);
+		vm_push(&f->vm, mid);
+		vm_push(&f->vm, top);
+		vm_push(&f->vm, bot);
 		break;
 	}
 	case P_LROT:
 	{
-		Cell top = forth_pop(f);
-		Cell mid = forth_pop(f);
-		Cell bot = forth_pop(f);
-		forth_push(f, top);
-		forth_push(f, bot);
-		forth_push(f, mid);
+		Cell top = vm_pop(&f->vm);
+		Cell mid = vm_pop(&f->vm);
+		Cell bot = vm_pop(&f->vm);
+		vm_push(&f->vm, top);
+		vm_push(&f->vm, bot);
+		vm_push(&f->vm, mid);
 		break;
 	}
 	case P_SHOW:
 	{
-		for (isz i=0; i<f->stack_n; ++i)
+		for (isz i=0; i<vm_depth(&f->vm); ++i)
 		{
-			Cell x = f->stack[i];
+			Cell x = vm_cell(&f->vm, i);
 			forth_print_number(f, x);
 		}
 		break;
 	}
 	case P_EQ:
 	{
-		Cell top = forth_pop(f);
-		Cell bot = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
+		Cell bot = vm_pop(&f->vm);
 		bool res = bot == top;
-		forth_push(f, c_to_forth_bool(res));
+		vm_push(&f->vm, c_to_forth_bool(res));
 		break;
 	}
 	case P_NEQ:
 	{
-		Cell top = forth_pop(f);
-		Cell bot = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
+		Cell bot = vm_pop(&f->vm);
 		bool res = bot != top;
-		forth_push(f, c_to_forth_bool(res));
+		vm_push(&f->vm, c_to_forth_bool(res));
 		break;
 	}
 	case P_LT:
 	{
-		Cell top = forth_pop(f);
-		Cell bot = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
+		Cell bot = vm_pop(&f->vm);
 		bool res = bot < top;
-		forth_push(f, c_to_forth_bool(res));
+		vm_push(&f->vm, c_to_forth_bool(res));
 		break;
 	}
 	case P_GT:
 	{
-		Cell top = forth_pop(f);
-		Cell bot = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
+		Cell bot = vm_pop(&f->vm);
 		bool res = bot > top;
-		forth_push(f, c_to_forth_bool(res));
+		vm_push(&f->vm, c_to_forth_bool(res));
 		break;
 	}
 	case P_LEQ:
 	{
-		Cell top = forth_pop(f);
-		Cell bot = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
+		Cell bot = vm_pop(&f->vm);
 		bool res = bot <= top;
-		forth_push(f, c_to_forth_bool(res));
+		vm_push(&f->vm, c_to_forth_bool(res));
 		break;
 	}
 	case P_GEQ:
 	{
-		Cell top = forth_pop(f);
-		Cell bot = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
+		Cell bot = vm_pop(&f->vm);
 		bool res = bot >= top;
-		forth_push(f, c_to_forth_bool(res));
+		vm_push(&f->vm, c_to_forth_bool(res));
 		break;
 	}
 	case P_ZERO:
 	{
-		Cell top = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
 		bool res = 0 == top;
-		forth_push(f, c_to_forth_bool(res));
+		vm_push(&f->vm, c_to_forth_bool(res));
 		break;
 	}
 	case P_NEG:
 	{
-		Cell top = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
 		bool res = 0 > top;
-		forth_push(f, c_to_forth_bool(res));
+		vm_push(&f->vm, c_to_forth_bool(res));
 		break;
 	}
 	case P_POS:
 	{
-		Cell top = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
 		bool res = 0 < top;
-		forth_push(f, c_to_forth_bool(res));
+		vm_push(&f->vm, c_to_forth_bool(res));
 		break;
 	}
 	case P_AND:
 	{
-		Cell top = forth_pop(f);
-		Cell bot = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
+		Cell bot = vm_pop(&f->vm);
 		Cell res = top & bot;
-		forth_push(f, res);
+		vm_push(&f->vm, res);
 		break;
 	}
 	case P_OR:
 	{
-		Cell top = forth_pop(f);
-		Cell bot = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
+		Cell bot = vm_pop(&f->vm);
 		Cell res = top | bot;
-		forth_push(f, res);
+		vm_push(&f->vm, res);
 		break;
 	}
 	case P_XOR:
 	{
-		Cell top = forth_pop(f);
-		Cell bot = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
+		Cell bot = vm_pop(&f->vm);
 		Cell res = top ^ bot;
-		forth_push(f, res);
+		vm_push(&f->vm, res);
 		break;
 	}
 	case P_INVERT:
 	{
-		Cell top = forth_pop(f);
+		Cell top = vm_pop(&f->vm);
 		Cell res = ~top;
-		forth_push(f, res);
+		vm_push(&f->vm, res);
 		break;
 	}
 	case P_LSHIFT:
 	{
-		UCell top = forth_pop(f);
-		UCell bot = forth_pop(f);
+		UCell top = vm_pop(&f->vm);
+		UCell bot = vm_pop(&f->vm);
 		Cell res = top < 32 ? bot << top : 0;
-		forth_push(f, res);
+		vm_push(&f->vm, res);
 		break;
 	}
 	case P_RSHIFT:
 	{
-		UCell top = forth_pop(f);
-		UCell bot = forth_pop(f);
+		UCell top = vm_pop(&f->vm);
+		UCell bot = vm_pop(&f->vm);
 		Cell res = top < 32 ? bot >> top : 0;
-		forth_push(f, res);
+		vm_push(&f->vm, res);
 		break;
 	}
 	case P_TEST_OPEN:
 	{
 		f->got_depth = 0;
-		f->stack_n     = 0;
+		vm_clear(&f->vm);
 		break;
 	}
 	case P_TEST_ARROW:
 	{
-		for (isz i=0; i<f->stack_n; ++i)
+		for (isz i=0; i<vm_depth(&f->vm); ++i)
 		{
-			f->got[i] = f->stack[i];
+			f->got[i] = vm_cell(&f->vm, i);
 		}
-		f->got_depth = f->stack_n;
-		f->stack_n     = 0;
+		f->got_depth     = vm_depth(&f->vm);
+		vm_clear(&f->vm);
 		break;
 	}
 	case P_TEST_CLOSE:
 	{
-		if (stacks_equal(f->stack, f->stack_n, f->got, f->got_depth))
+		if (stacks_equal(&f->vm, f->got, f->got_depth))
 		{
-			f->stack_n = 0;
+			vm_clear(&f->vm);
 		}
 		else
 		{
 			f->sink(f->ctx, STR_LIT("expected:\n"));
-			for (isz i=0; i<f->stack_n; ++i)
-				forth_print_number(f, f->stack[i]);
+			for (isz i=0; i<vm_depth(&f->vm); ++i)
+				forth_print_number(f, vm_cell(&f->vm, i));
 			f->sink(f->ctx, STR_LIT("\ngot:\n"));
 			for (isz i=0; i<f->got_depth; ++i)
 				forth_print_number(f, f->got[i]);
 			f->sink(f->ctx, STR_LIT("\n"));
-			forth_fail(f, STR_LIT("wrong result"));
+			vm_fail(&f->vm, STR_LIT("wrong result"));
 		}
 		break;
 	}
@@ -538,11 +502,11 @@ void forth_eval_word(Forth *f, Str w)
 	}
 	else if (parse_number(w, &out))
 	{
-		forth_push(f, out);
+		vm_push(&f->vm, out);
 	}
 	else
 	{
-		forth_fail(f, STR_LIT("unknown word"));
+		vm_fail(&f->vm, STR_LIT("unknown word"));
 	}
 }
 

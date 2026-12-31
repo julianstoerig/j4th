@@ -60,8 +60,21 @@ Str forth_next_word(Forth *f);
 bool parse_number(Str word, Cell *out);
 void forth_print_number(Forth *f, Cell n);
 void forth_builtin(void *ctx, Cell p);
+Str forth_error_text(VM_Error error);
 
 #ifdef  FORTH_IMPLEMENTATION
+
+Str forth_error_text(VM_Error error)
+{
+	switch(error.code)
+	{
+#define X(id, code, text) case ERROR_##id: { return STR_LIT(text); } break;
+	ERROR_KINDS
+#undef X
+	}
+	assert(0 && "Error_Kind, unreachable");
+}
+
 Cell builtin_find_index(Str w)
 {
 	for (isz i=0; i<PRIMITIVE_COUNT; ++i)
@@ -120,7 +133,7 @@ bool forth_eval(Forth *f, Str txt)
 	for (Str w=forth_next_word(f); w.len; w=forth_next_word(f))
 	{
 		forth_eval_word(f, w);
-		if (vm_error(&f->vm).len)
+		if (vm_error(&f->vm))
 		{
 			f->sink(f->ctx, STR_LIT("\n[ERROR] Traceback:\n"));
 			if (f->trace_n > TRACE_SIZE)
@@ -149,7 +162,7 @@ bool forth_eval(Forth *f, Str txt)
 
 			f->sink(f->ctx, w);
 			f->sink(f->ctx, STR_LIT(" ? "));
-			f->sink(f->ctx, vm_error(&f->vm));
+			f->sink(f->ctx, forth_error_text(*vm_error(&f->vm)));
 			f->sink(f->ctx, STR_LIT("\n"));
 			vm_clear(&f->vm);
 			return false;
@@ -188,7 +201,7 @@ void forth_builtin(void *ctx, Cell p)
 	case B_POP:
 	{
 		Cell x = vm_pop(&f->vm);
-		if (!vm_error(&f->vm).len)
+		if (!vm_error(&f->vm))
 		{
 			forth_print_number(f, x);
 		}
@@ -234,7 +247,7 @@ void forth_builtin(void *ctx, Cell p)
 			for (isz i=0; i<f->got_depth; ++i)
 				forth_print_number(f, f->got[i]);
 			f->sink(f->ctx, STR_LIT("\n"));
-			vm_fail(&f->vm, STR_LIT("wrong result"));
+			vm_fail(&f->vm, ERROR_WRONG_RESULT, 0, 0);
 		}
 		break;
 	}
@@ -256,7 +269,7 @@ void forth_eval_word(Forth *f, Str w)
 	}
 	else
 	{
-		vm_fail(&f->vm, STR_LIT("unknown word"));
+		vm_fail(&f->vm, ERROR_UNDEFINED_WORD, 0, 0);
 	}
 }
 

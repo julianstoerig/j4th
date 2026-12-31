@@ -147,5 +147,5 @@ prompt:
 1 0 /
 / ? division by zero
 foo
-foo ? unknown word
+foo ? undefined word
 ```

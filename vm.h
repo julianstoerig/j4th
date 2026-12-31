@@ -11,9 +11,14 @@ typedef u32 UCell;
 typedef void (*VM_Extern)(void *ctx, Cell op);
 
 typedef struct {
+	i32 code;
+	Cell a, b;
+} VM_Error;
+
+typedef struct {
 	Cell stack[STACK_SIZE];
 	isz depth;
-	Str error;
+	VM_Error error;
 	VM_Extern ext;
 	void *ctx;
 } VM;
@@ -61,6 +66,20 @@ static const Str primitive_names[] = {
 #undef X
 };
 
+// Error codes from the Forth 2012 Standard where applicable
+#define ERROR_KINDS                               \
+	X(STACK_OVERFLOW,    -3, "stack overflow"  )  \
+	X(STACK_UNDERFLOW,   -4, "stack underflow" )  \
+	X(DIV_BY_ZERO,      -10, "division by zero")  \
+	X(UNDEFINED_WORD,   -13, "undefined word"  )  \
+	X(WRONG_RESULT,    -257, "wrong result"   )   \
+
+enum {
+#define X(id, code, text) ERROR_##id = (code),
+	ERROR_KINDS
+#undef X
+};
+
 void vm_init(VM *vm, u08 *mem, Cell size, Cell dict_start, VM_Extern ext, void *ctx);
 
 bool vm_valid(const VM *vm);
@@ -73,9 +92,9 @@ isz vm_depth(const VM *vm);
 
 Cell vm_cell(const VM *vm, isz idx);
 
-void vm_fail(VM *vm, Str msg);
+void vm_fail(VM *vm, i32 code, Cell a, Cell b);
 
-Str vm_error(const VM *vm);
+const VM_Error *vm_error(const VM *vm);
 
 void vm_clear(VM *vm);
 
@@ -93,7 +112,7 @@ void vm_init(VM *vm, u08 *mem, Cell size, Cell dict_start, VM_Extern ext, void *
 	for (isz i=0; i<STACK_SIZE; ++i)
 		vm->stack[i] = 0;
 	vm->depth = 0;
-	vm->error = (Str){0};
+	vm->error = (VM_Error){0};
 }
 
 bool vm_valid(const VM *vm)
@@ -107,7 +126,7 @@ void vm_push(VM *vm, Cell c)
 {
 	if (vm->depth >= STACK_SIZE)
 	{
-		vm_fail(vm, STR_LIT("stack overflow"));
+		vm_fail(vm, ERROR_STACK_OVERFLOW, 0, 0);
 		return;
 	}
 	vm->stack[vm->depth++] = c;
@@ -117,7 +136,7 @@ Cell vm_pop(VM *vm)
 {
 	if (!vm->depth)
 	{
-		vm_fail(vm, STR_LIT("stack underflow"));
+		vm_fail(vm, ERROR_STACK_UNDERFLOW, 0, 0);
 		return 0;
 	}
 	return vm->stack[--vm->depth];
@@ -135,21 +154,25 @@ Cell vm_cell(const VM *vm, isz idx)
 	return cell;
 }
 
-void vm_fail(VM *vm, Str msg)
+void vm_fail(VM *vm, i32 code, Cell a, Cell b)
 {
-	if (vm->error.len) return;
-	vm->error = msg;
+	if (vm->error.code) return;
+	vm->error.code = code;
+	vm->error.a = a;
+	vm->error.b = b;
 }
 
-Str vm_error(const VM *vm)
+const VM_Error *vm_error(const VM *vm)
 {
-	return vm->error;
+	if (vm->error.code)
+		return &vm->error;
+	return NULL;
 }
 
 void vm_clear(VM *vm)
 {
 	vm->depth = 0;
-	vm->error = (Str){0};
+	vm->error = (VM_Error){0};
 }
 
 Cell c_to_forth_bool(bool b)
@@ -196,7 +219,7 @@ void vm_op(VM *vm, Cell op)
 		Cell res = 0;
 		if (top == 0)
 		{
-			vm_fail(vm, STR_LIT("division by zero"));
+			vm_fail(vm, ERROR_DIV_BY_ZERO, 0, 0);
 		}
 		else if (top == -1)
 		{
@@ -217,7 +240,7 @@ void vm_op(VM *vm, Cell op)
 		Cell res = 0;
 		if (top == 0)
 		{
-			vm_fail(vm, STR_LIT("division by zero"));
+			vm_fail(vm, ERROR_DIV_BY_ZERO, 0, 0);
 		}
 		else if (top == -1)
 		{

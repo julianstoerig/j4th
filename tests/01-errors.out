@@ -16,18 +16,18 @@ mod ? division by zero
 / ? stack underflow
 
 [ERROR] Traceback:
-foo ? unknown word
+foo ? undefined word
 
 [ERROR] Traceback:
-12x ? unknown word
+12x ? undefined word
 
 [ERROR] Traceback:
-2147483648 ? unknown word
+2147483648 ? undefined word
 
 [ERROR] Traceback:
 1         1 
 2         1 2 
-foo ? unknown word
+foo ? undefined word
 
 [ERROR] Traceback:
 . ? stack underflow
@@ -35,5 +35,5 @@ foo ? unknown word
 [ERROR] Traceback:
 1         1 
 .         
-foo ? unknown word
+foo ? undefined word
 5  ok

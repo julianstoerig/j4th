@@ -21,29 +21,29 @@ typedef struct {
 // add new "primitive" operations that should be handled by the stack machine
 // here and add an entry to the `vm_op` switch dispatcher.
 #define PRIMITIVE_WORDS    \
-	X(ADD,        "+")     \
-	X(SUB,        "-")     \
-	X(MUL,        "*")     \
-	X(DIV,        "/")     \
-	X(MOD,        "mod")   \
-	X(DROP,       "drop")  \
-	X(DUP,        "dup")   \
-	X(SWAP,       "swap")  \
-	X(OVER,       "over")  \
-	X(ROT,        "rot")   \
-	X(LROT,       "-rot")  \
-	X(EQ,         "=")     \
-	X(NEQ,        "<>")    \
-	X(LT,         "<")     \
-	X(GT,         ">")     \
-	X(LEQ,        "<=")    \
-	X(GEQ,        ">=")    \
-	X(ZERO,       "0=")    \
-	X(NEG,        "0<")    \
-	X(POS,        "0>")    \
-	X(AND,        "and")   \
-	X(OR,         "or")    \
-	X(XOR,        "xor")   \
+	X(ADD,        "+"     )\
+	X(SUB,        "-"     )\
+	X(MUL,        "*"     )\
+	X(DIV,        "/"     )\
+	X(MOD,        "mod"   )\
+	X(DROP,       "drop"  )\
+	X(DUP,        "dup"   )\
+	X(SWAP,       "swap"  )\
+	X(OVER,       "over"  )\
+	X(ROT,        "rot"   )\
+	X(LROT,       "-rot"  )\
+	X(EQ,         "="     )\
+	X(NEQ,        "<>"    )\
+	X(LT,         "<"     )\
+	X(GT,         ">"     )\
+	X(LEQ,        "<="    )\
+	X(GEQ,        ">="    )\
+	X(ZERO,       "0="    )\
+	X(NEG,        "0<"    )\
+	X(POS,        "0>"    )\
+	X(AND,        "and"   )\
+	X(OR,         "or"    )\
+	X(XOR,        "xor"   )\
 	X(INVERT,     "invert")\
 	X(LSHIFT,     "lshift")\
 	X(RSHIFT,     "rshift")
@@ -62,6 +62,8 @@ static const Str primitive_names[] = {
 };
 
 void vm_init(VM *vm, u08 *mem, Cell size, Cell dict_start, VM_Extern ext, void *ctx);
+
+bool vm_valid(const VM *vm);
 
 void vm_push(VM *vm, Cell c);
 
@@ -92,6 +94,13 @@ void vm_init(VM *vm, u08 *mem, Cell size, Cell dict_start, VM_Extern ext, void *
 		vm->stack[i] = 0;
 	vm->depth = 0;
 	vm->error = (Str){0};
+}
+
+bool vm_valid(const VM *vm)
+{
+	return (
+		(0 <= vm->depth && vm->depth < STACK_SIZE)
+	);
 }
 
 void vm_push(VM *vm, Cell c)
@@ -150,6 +159,7 @@ Cell c_to_forth_bool(bool b)
 
 void vm_op(VM *vm, Cell op)
 {
+	assert(vm_valid(vm));
 	switch (op)
 	{
 	case P_ADD:
@@ -391,6 +401,7 @@ void vm_op(VM *vm, Cell op)
 		// since the VM does not know, it must dispatch to forth
 		vm->ext(vm->ctx, op);
 	}
+	assert(vm_valid(vm));
 }
 
 #endif//VM_IMPLEMENTATION

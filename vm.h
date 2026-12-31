@@ -99,7 +99,7 @@ void vm_init(VM *vm, u08 *mem, Cell size, Cell dict_start, VM_Extern ext, void *
 bool vm_valid(const VM *vm)
 {
 	return (
-		(0 <= vm->depth && vm->depth < STACK_SIZE)
+		(0 <= vm->depth && vm->depth <= STACK_SIZE)
 	);
 }
 

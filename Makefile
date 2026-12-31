@@ -14,8 +14,8 @@ test: j4th test_base        # run every transcript
 
 check: core.o               # the core may need no outside symbols
 	! nm -u core.o | grep .
-	! grep -nE 'vm(\.>->)' forth.h | grep -v include
-	! grep -n '#include' base.h vm.h  forth.h | grep -vE '"(base|vm)\.h"|<std(bool|def|int)\.h'
+	! grep -nE 'vm(\.|->)' forth.h | grep -v include
+	! grep -n '#include' base.h vm.h  forth.h | grep -vE '"(base|vm)\.h"|<std(bool|def|int)\.h>'
 
 core.o: vm.h forth.h base.h
 	gcc $(CFLAGS) $(CORE) -include ./forth.h -x c -c /dev/null -o $@

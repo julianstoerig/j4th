@@ -72,7 +72,7 @@ static const Str primitive_names[] = {
 	X(STACK_UNDERFLOW,   -4, "stack underflow" )  \
 	X(DIV_BY_ZERO,      -10, "division by zero")  \
 	X(UNDEFINED_WORD,   -13, "undefined word"  )  \
-	X(WRONG_RESULT,    -257, "wrong result"   )   \
+	X(WRONG_RESULT,    -257, "wrong result"    )  \
 
 enum {
 #define X(id, code, text) ERROR_##id = (code),

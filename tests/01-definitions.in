@@ -13,3 +13,8 @@
 64 1 | printchar
 71 6 & 64 + printchar
 67 2 ^ printchar
+: star 42 printchar ; star star star
+: a 65 printchar ; : b a a ; b
+: a a 66 printchar ; a
+: t 67 printchar exit 68 printchar ; t
+: negate ~ 1 + ; 0 65 negate - printchar

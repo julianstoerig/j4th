@@ -276,9 +276,19 @@ bool number(Str word, Cell *out)
 	return true;
 }
 
-void gen_call(Forth *f, Cell token);
-void gen_lit(Forth *f, Cell x);
-void gen_exit(Forth *f);
+void gen_call(Forth *f, Cell token)
+{
+	comma(f, token);
+}
+void gen_lit(Forth *f, Cell x)
+{
+	comma(f, OP_LIT);
+	comma(f, x);
+}
+void gen_exit(Forth *f)
+{
+	comma(f, OP_EXIT);
+}
 
 void execute(Forth *f, Cell token)
 {
@@ -391,11 +401,17 @@ void execute(Forth *f, Cell token)
 	} break;
 	case OP_DEF_BEG:
 	{
-		TRAP();
+		Str name = next_word(f);
+		header(f, name, FLAG_HID);
+		store(f, BLK_STATE, -1);
 	} break;
 	case OP_DEF_END:
 	{
-		TRAP();
+		gen_exit(f);
+		u08 flags = fetch_byte(f, fetch(f, BLK_LATEST) + WORD_FLAGS);
+		flags &= ~FLAG_HID;
+		store_byte(f, fetch(f, BLK_LATEST) + WORD_FLAGS, flags);
+		store(f, BLK_STATE, 0);
 	} break;
 	default:
 	{
@@ -455,14 +471,32 @@ void forth_eval(Forth *f, Str line)
 		Str w = next_word(f);
 		if (!w.len) return;
 		Cell head = find(f, w);
+		bool state = fetch(f, BLK_STATE) != 0;
 		Cell num = -1;
 		if (head)
 		{
-			run(f, token_of(f, head));
+			u08 flags = fetch_byte(f, head + WORD_FLAGS);
+			bool imm = flags & FLAG_IMM;
+			Cell token = token_of(f, head);
+			if (state && !imm)
+			{
+				gen_call(f, token);
+			}
+			else
+			{
+				run(f, token);
+			}
 		}
 		else if (number(w, &num))
 		{
-			push(f, num);
+			if (state)
+			{
+				gen_lit(f, num);
+			}
+			else
+			{
+				push(f, num);
+			}
 		}
 		else
 		{

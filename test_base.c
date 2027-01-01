@@ -52,9 +52,42 @@ void test_fmt_i64(void)
     check_fmt_i64(INT64_MIN, STR_LIT("-9223372036854775808"), buf, BUF_SIZE);
 }
 
+void test_is_space(void)
+{
+	assert( is_space(' '));
+	assert( is_space('\t'));
+	assert( is_space('\v'));
+	assert( is_space('\f'));
+	assert( is_space('\n'));
+	assert( is_space('\r'));
+
+	assert(!is_space('x'));
+	assert(!is_space('!'));
+	assert(!is_space('&'));
+	assert(!is_space('&'));
+}
+
+void test_str_strip(void)
+{
+	assert(str_eq(STR_LIT("x"), str_strip_left(STR_LIT("x"), is_space)));
+	assert(str_eq(STR_LIT("x"), str_strip_left(STR_LIT(" x"), is_space)));
+	assert(str_eq(STR_LIT("x "), str_strip_left(STR_LIT(" x "), is_space)));
+}
+
+void test_str_take(void)
+{
+	assert(str_eq(STR_LIT("x"), str_take_left(STR_LIT("x"), is_alpha)));
+	assert(str_eq(STR_LIT("x"), str_take_left(STR_LIT("x1"), is_alpha)));
+	assert(str_eq(STR_LIT("x123"), str_take_left(STR_LIT("x123 "), is_alnum)));
+	assert(str_eq(STR_LIT("x"), str_take_left(STR_LIT("x "), is_space_not)));
+}
+
 int main(void)
 {
     test_parse_i64();
     test_str_eq();
     test_fmt_i64();
+	test_is_space();
+	test_str_strip();
+	test_str_take();
 }

@@ -64,7 +64,7 @@ enum {
 	X(NOT, STR_LIT("~"), "( x -- [~x])", FLAG_CWORD)\
 	X(FETCH, STR_LIT("@"), "( code -- [*add])", FLAG_CWORD)\
 	X(STORE, STR_LIT("!"), "( x code -- )", FLAG_CWORD)\
-	X(PRINT, STR_LIT("print"), "( x -- )", FLAG_CWORD)\
+	X(PRINTCHAR, STR_LIT("printchar"), "( x -- )", FLAG_CWORD)\
 	X(DEF_BEG, STR_LIT(":"), "( \"name\" -- )", FLAG_CWORD)\
 	X(DEF_END, STR_LIT(";"), "( -- )", FLAG_CWORD | FLAG_IMM)
 
@@ -234,15 +234,191 @@ Cell token_of(Forth *f, Cell header)
 	return code;
 }
 
-Str next_word(Forth *f);
-bool number(Str word, Cell *out);
+Str next_word(Forth *f)
+{
+	f->in = str_strip_left(f->in, is_space);
+	Str w = str_take_left(f->in, is_space_not);
+	f->in.len -= w.len;
+	f->in.val += w.len;
+	return w;
+}
+bool number(Str word, Cell *out)
+{
+	bool neg = false;
+	if (word.len && word.val[0] == '-')
+	{
+		neg = true;
+		--word.len;
+		++word.val;
+	}
+	bool digit_found = false;
+	uCell num = 0;
+	while (word.len)
+	{
+		u08 c = word.val[0];
+		if (!is_num(c))
+		{
+			digit_found = false;
+			break;
+		}
+		digit_found = true;
+		uCell digit = (uCell)c - '0';
+		num = num * 10 + digit;
+		--word.len;
+		++word.val;
+	}
+	if (!digit_found)
+		return false;
+	if (neg)
+		num = -num;
+	Cell res = (Cell)num; // TODO: handle wrapping/out of range numbers
+	*out = res;
+	return true;
+}
 
 void gen_call(Forth *f, Cell token);
 void gen_lit(Forth *f, Cell x);
 void gen_exit(Forth *f);
 
-void execute(Forth *f, Cell token);
-void run(Forth *f, Cell token);
+void execute(Forth *f, Cell token)
+{
+	switch (token)
+	{
+	case OP_LIT:
+	{
+		Cell lit = fetch(f, f->ip);
+		push(f, lit);
+		f->ip += sizeof(Cell);
+	} break;
+	case OP_EXIT:
+	{
+		Cell ip = rpop(f);
+		f->ip = ip;
+	} break;
+	case OP_DUP:
+	{
+		Cell x = pop(f);
+		push(f, x);
+		push(f, x);
+	} break;
+	case OP_DROP:
+	{
+		pop(f);
+	} break;
+	case OP_SWAP:
+	{
+		Cell y = pop(f);
+		Cell x = pop(f);
+		push(f, y);
+		push(f, x);
+	} break;
+	case OP_ADD:
+	{
+		uCell x = (uCell)pop(f);
+		uCell y = (uCell)pop(f);
+		uCell z = x + y;
+		Cell r = (Cell)z;
+		push(f, r);
+	} break;
+	case OP_SUB:
+	{
+		uCell y = (uCell)pop(f);
+		uCell x = (uCell)pop(f);
+		uCell z = x - y;
+		Cell r = (Cell)z;
+		push(f, r);
+	} break;
+	case OP_MUL:
+	{
+		uCell x = (uCell)pop(f);
+		uCell y = (uCell)pop(f);
+		uCell z = x * y;
+		Cell r = (Cell)z;
+		push(f, r);
+	} break;
+	case OP_DIV:
+	{
+		Cell y = pop(f);
+		Cell x = pop(f);
+		Cell r = x / y;
+		push(f, r);
+	} break;
+	case OP_AND:
+	{
+		Cell x = pop(f);
+		Cell y = pop(f);
+		Cell r = x & y;
+		push(f, r);
+	} break;
+	case OP_OR:
+	{
+		Cell x = pop(f);
+		Cell y = pop(f);
+		Cell r = x | y;
+		push(f, r);
+	} break;
+	case OP_XOR:
+	{
+		Cell x = pop(f);
+		Cell y = pop(f);
+		Cell r = x ^ y;
+		push(f, r);
+	} break;
+	case OP_NOT:
+	{
+		Cell x = pop(f);
+		Cell r = ~x;
+		push(f, r);
+	} break;
+	case OP_FETCH:
+	{
+		Cell addr = pop(f);
+		Cell r = fetch(f, addr);
+		push(f, r);
+	} break;
+	case OP_STORE:
+	{
+		Cell addr = pop(f);
+		Cell x = pop(f);
+		store(f, addr, x);
+	} break;
+	case OP_PRINTCHAR:
+	{
+		Cell x = pop(f);
+		u08 c = (u08)x;
+		Str w = {.val=&c, .len=1};
+		f->sink(f->ctx, w);
+	} break;
+	case OP_DEF_BEG:
+	{
+		TRAP();
+	} break;
+	case OP_DEF_END:
+	{
+		TRAP();
+	} break;
+	default:
+	{
+		assert(token >= OP_COUNT);
+		rpush(f, f->ip);
+		f->ip = token;
+		return;
+	} break;
+	}
+}
+void run(Forth *f, Cell token)
+{
+	Cell ip = f->ip;
+	f->ip = 0;
+	execute(f, token);
+	while (f->ip)
+	{
+		Cell token = fetch(f, f->ip);
+		f->ip += sizeof(Cell);
+		execute(f, token);
+	}
+	f->ip = ip;
+}
 
 void forth_init(Forth *f, u08 *mem, Sink sink, void *ctx)
 {
@@ -273,8 +449,26 @@ void forth_init(Forth *f, u08 *mem, Sink sink, void *ctx)
 }
 void forth_eval(Forth *f, Str line)
 {
-	UNUSED(f);
-	UNUSED(line);
+	f->in = line;
+	while (true) 
+	{
+		Str w = next_word(f);
+		if (!w.len) return;
+		Cell head = find(f, w);
+		Cell num = -1;
+		if (head)
+		{
+			run(f, token_of(f, head));
+		}
+		else if (number(w, &num))
+		{
+			push(f, num);
+		}
+		else
+		{
+			TRAP();
+		}
+	}
 }
 
 #endif//FORTH_IMPLEMENTATION

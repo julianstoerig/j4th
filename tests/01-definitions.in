@@ -1,0 +1,15 @@
+65 printchar
+40 2 + printchar
+-1 66 + printchar
+1 2 swap 48 + printchar 48 + printchar
+3 dup + 48 + printchar
+1 2 drop 48 + printchar
+65 100000 ! 100000 @ printchar
+100 35 - printchar
+13 5 * printchar
+130 2 / printchar
+-7 2 / 68 + printchar
+0 ~ 66 + printchar
+64 1 | printchar
+71 6 & 64 + printchar
+67 2 ^ printchar

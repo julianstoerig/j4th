@@ -9,7 +9,7 @@ test_base: test_base.c base.h Makefile
 	gcc $(CFLAGS) $(SAN) -o $@ test_base.c
 
 test: j4th test_base        # run every transcript
-	./test.sh
+	./test.py
 	./test_base
 
 check: core.o               # the core may need no outside symbols

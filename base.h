@@ -11,6 +11,8 @@ typedef  int64_t i64;
 
 typedef ptrdiff_t isz;
 
+typedef bool (*pred_char)(u08);
+
 typedef struct {
 	u08 *val;
 	isz len;
@@ -29,11 +31,17 @@ bool parse_i64(Str *s, i64 *out);
 Str fmt_i64(u08 *buf, isz len, i64 x);
 
 bool is_space(u08 c);
+bool is_space_not(u08 c);
 bool is_lower(u08 c);
 bool is_upper(u08 c);
 bool is_alpha(u08 c);
 bool is_num(u08 c);
 bool is_alnum(u08 c);
+Str str_strip_left(Str s, pred_char p);
+Str str_take_left(Str s, pred_char p);
+
+
+
 
 #ifdef  BASE_IMPLEMENTATION
 
@@ -133,6 +141,11 @@ bool is_space(u08 c)
 	}
 }
 
+bool is_space_not(u08 c)
+{
+	return !is_space(c);
+}
+
 bool is_lower(u08 c)
 {
 	return 'a' <= c && c <= 'z';
@@ -158,5 +171,23 @@ bool is_alnum(u08 c)
 	return is_alpha(c) || is_num(c);
 }
 
+Str str_strip_left(Str s, pred_char p)
+{
+	while (s.len && p(s.val[0]))
+	{
+		++s.val;
+		--s.len;
+	}
+	return s;
+}
+
+Str str_take_left(Str s, pred_char p)
+{
+	isz i = 0;
+	for (; i < s.len && p(s.val[i]); ++i)
+		;
+	s.len = i;
+	return s;
+}
 
 #endif//BASE_IMPLEMENTATION

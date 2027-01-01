@@ -1,295 +1,280 @@
-#pragma once 
+#pragma once
 #include "base.h"
-#include "vm.h"
-
-typedef struct Forth Forth;
-typedef void (*Sink)(void *ctx, Str bytes);
 
 enum {
-	TRACE_SIZE  = 16,
-	TRACE_WIDTH = 16,
+	VAL_STACK_SIZE = 64,
+	RET_STACK_SIZE = 128,
 };
+
+typedef i32 Cell;
+typedef u32 uCell;
+
+typedef void (*Sink)(void *ctx, Str s);
 
 typedef struct {
-	Cell stack[TRACE_WIDTH];
-	isz  stack_n;
-	Str  w;
-} TraceRow;
-
-struct Forth {
-	VM vm;
-	TraceRow trace[TRACE_SIZE];
-	isz  trace_n;
-	Cell got[STACK_SIZE];
-	isz got_depth;
-	Str s; // remaining program
+	Str in;
 	Sink sink;
 	void *ctx;
-};
-
-// add new "complex" operations that should be handled by the forth runtime
-// here and add an entry to the `forth_builtin` switch dispatcher
-#define BUILTIN_WORDS    \
-	X(POP,        ".")     \
-	X(SHOW,       ".s")    \
-	X(TEST_OPEN,  "T{")    \
-	X(TEST_ARROW, "->")    \
-	X(TEST_CLOSE, "}T")
+	u08 *mem;
+	Cell vs[VAL_STACK_SIZE];
+	Cell rs[RET_STACK_SIZE];
+	isz vn;
+	isz rn;
+	Cell ip;
+} Forth;
 
 enum {
-	B_DUMMY_ENTRY_BEFORE_FIRST = PRIMITIVE_COUNT - 1, // set correct constant values
-#define X(id, name) B_##id,
-	BUILTIN_WORDS
-#undef X
-	BUILTIN_COUNT
+	BLK_NONE = 0,
+	BLK_STATE = 4,
+	BLK_DICT = 512,
+	BLK_BASE = 8,
+	BLK_DP = 12,
+	BLK_LATEST = 16,
 };
 
-static const Str builtin_names[] = {
-#define X(id, name) [B_##id - PRIMITIVE_COUNT] = STR_LIT(name),
-	BUILTIN_WORDS
-#undef X
+enum {
+	FLAG_NONE   =      0,
+	FLAG_IMM   = 1 << 0,
+	FLAG_HID   = 1 << 1,
+	FLAG_CWORD = 1 << 2, 
 };
 
-Cell builtin_find_index(Str w);
+// MEMORY OFFSETS into a WORD in the BLOCK 
+enum {
+	WORD_NEXT = 0,
+	WORD_FLAGS = 4,
+	WORD_NAME_LEN = 5,
+	WORD_NAME_VAL = 6,
+};
 
-Cell builtin_find_index(Str w);
-void forth_init(Forth *f, u08 *mem, Cell size, Sink sink, void *ctx);
-bool forth_eval(Forth *f, Str txt);
-void forth_eval_word(Forth *f, Str w);
-Str forth_next_word(Forth *f);
-bool parse_number(Str word, Cell *out);
-void forth_print_number(Forth *f, Cell n);
-void forth_builtin(void *ctx, Cell p);
-Str forth_error_text(VM_Error error);
+// X(ID, name, doccomment, set_flags)
+#define INTRINSICS\
+	X(LIT, STR_LIT("(lit)"), "( -- x )", FLAG_CWORD)\
+	X(EXIT, STR_LIT("exit"), "( R: code -- )", FLAG_CWORD)\
+	X(DUP, STR_LIT("dup"), "( x -- x x )", FLAG_CWORD)\
+	X(DROP, STR_LIT("drop"), "( x -- )", FLAG_CWORD)\
+	X(SWAP, STR_LIT("swap"), "( x y -- y x )", FLAG_CWORD)\
+	X(ADD, STR_LIT("+"), "( x y -- [x+y] )", FLAG_CWORD)\
+	X(SUB, STR_LIT("-"), "( x y -- [x-y] )", FLAG_CWORD)\
+	X(MUL, STR_LIT("*"), "( x y -- [x*y] )", FLAG_CWORD)\
+	X(DIV, STR_LIT("/"), "( x y -- [x/y] )", FLAG_CWORD)\
+	X(AND, STR_LIT("&"), "( x y -- [x&y])", FLAG_CWORD)\
+	X(OR, STR_LIT("|"), "( x y -- [x|y])", FLAG_CWORD)\
+	X(XOR, STR_LIT("^"), "( x y -- [x&y])", FLAG_CWORD)\
+	X(NOT, STR_LIT("~"), "( x -- [~x])", FLAG_CWORD)\
+	X(FETCH, STR_LIT("@"), "( code -- [*add])", FLAG_CWORD)\
+	X(STORE, STR_LIT("!"), "( x code -- )", FLAG_CWORD)\
+	X(PRINT, STR_LIT("print"), "( x -- )", FLAG_CWORD)\
+	X(DEF_BEG, STR_LIT(":"), "( \"name\" -- )", FLAG_CWORD)\
+	X(DEF_END, STR_LIT(";"), "( -- )", FLAG_CWORD | FLAG_IMM)
+
+enum {
+#define X(ID, name, doccomment, set_flags)\
+	OP_##ID,
+	INTRINSICS
+#undef X
+	OP_COUNT
+};
+
+Cell fetch(Forth *f, Cell code);
+void store(Forth *f, Cell code, Cell x);
+u08 fetch_byte(Forth *f, Cell code);
+Str fetch_str(Forth *f, Cell code, isz len);
+void store_byte(Forth *f, Cell code, u08 x);
+void push(Forth *f, Cell x);
+Cell pop(Forth *f);
+void rpush(Forth *f, Cell x);
+Cell rpop(Forth *f);
+
+void comma(Forth *f, Cell x);
+void comma_byte(Forth *f, u08 x);
+void header(Forth *f, Str name, Cell flags);
+Cell find(Forth *f, Str name);
+Cell token_of(Forth *f, Cell header);
+Str next_word(Forth *f);
+bool number(Str word, Cell *out);
+
+void gen_call(Forth *f, Cell token);
+void gen_lit(Forth *f, Cell x);
+void gen_exit(Forth *f);
+
+void execute(Forth *f, Cell token);
+void run(Forth *f, Cell token);
+
+void forth_init(Forth *f, u08 *mem, Sink sink, void *ctx);
+void forth_eval(Forth *f, Str line);
+
+Cell align(Cell code);
+
+
+
+
 
 #ifdef  FORTH_IMPLEMENTATION
 
-Str forth_error_text(VM_Error error)
+Cell align(Cell code)
 {
-	switch(error.code)
+	assert(sizeof(Cell) == 4 && "If Cell size changes, this function must be changed to align to that new size.");
+	return (code + 3) & ~0x03;
+}
+
+Cell fetch(Forth *f, Cell code)
+{
+	assert(0 <= code);
+	Cell x;
+	__builtin_memcpy(&x, f->mem + code, sizeof(Cell));
+	return x;
+}
+void store(Forth *f, Cell code, Cell x)
+{
+	assert(0 <= code);
+	__builtin_memcpy(f->mem + code, &x, sizeof(Cell));
+}
+u08 fetch_byte(Forth *f, Cell code)
+{
+	assert(0 <= code);
+	u08 x = f->mem[code];
+	return x;
+}
+void store_byte(Forth *f, Cell code, u08 x)
+{
+	assert(0 <= code);
+	f->mem[code] = x;
+}
+Str fetch_str(Forth *f, Cell code, isz len)
+{
+	assert(0 <= code);
+
+	Str s = {0};
+	s.len = len;
+	s.val = f->mem + code;
+	return s;
+}
+void push(Forth *f, Cell x)
+{
+	assert(f->vn < VAL_STACK_SIZE);
+	f->vs[f->vn++] = x;
+}
+Cell pop(Forth *f)
+{
+	assert(f->vn);
+	Cell x = f->vs[--f->vn];
+	return x;
+}
+void rpush(Forth *f, Cell x)
+{
+	assert(f->rn < RET_STACK_SIZE);
+	f->rs[f->rn++] = x;
+}
+Cell rpop(Forth *f)
+{
+	assert(f->rn);
+	Cell x = f->rs[--f->rn];
+	return x;
+}
+
+void comma(Forth *f, Cell x)
+{
+	Cell dp = fetch(f, BLK_DP);
+	store(f, dp, x);
+	store(f, BLK_DP, dp + sizeof(Cell));
+}
+void comma_byte(Forth *f, u08 x)
+{
+	Cell dp = fetch(f, BLK_DP);
+	store_byte(f, dp, x);
+	store(f, BLK_DP, dp + sizeof(u08));
+}
+void header(Forth *f, Str name, Cell flags)
+{
+	Cell dp_old = fetch(f, BLK_DP);
+	Cell latest = fetch(f, BLK_LATEST);
+	comma(f, latest);
+	assert(0 <= flags && flags < 1 << 8);
+	comma_byte(f, (u08)flags);
+	assert(0 < name.len && name.len < 1 << 5);
+	comma_byte(f, (u08)name.len);
+	for (isz i=0; i<name.len; ++i)
+		comma_byte(f, name.val[i]);
+	Cell dp = fetch(f, BLK_DP);
+	dp = align(dp);
+	store(f, BLK_DP, dp);
+	store(f, BLK_LATEST, dp_old);
+}
+Cell find(Forth *f, Str name)
+{
+	Cell cur = fetch(f, BLK_LATEST);
+	while (cur)
 	{
-#define X(id, code, text) case ERROR_##id: { return STR_LIT(text); } break;
-	ERROR_KINDS
+		if (!(fetch_byte(f, cur + WORD_FLAGS) & FLAG_HID))
+		{
+			isz len = fetch_byte(f, cur + WORD_NAME_LEN);
+			Str name_found = fetch_str(f, cur + WORD_NAME_VAL, len);
+			if (str_eq(name, name_found))
+				return cur;
+		}
+		cur = fetch(f, cur);
+		assert(cur >= 0);
+	}
+	return 0; // no match found
+}
+Cell token_of(Forth *f, Cell header)
+{
+	assert(0 <= header);
+	Cell len = (Cell)fetch_byte(f, header + WORD_NAME_LEN);  
+	Cell code = header + WORD_NAME_VAL + len;
+	code = align(code);
+	u08 flags = fetch_byte(f, header + WORD_FLAGS);
+
+	if (flags & FLAG_CWORD)
+	{
+		code = fetch(f, code);
+		assert(0 <= code && code < OP_COUNT && "corrupted entry");
+	}
+	return code;
+}
+
+Str next_word(Forth *f);
+bool number(Str word, Cell *out);
+
+void gen_call(Forth *f, Cell token);
+void gen_lit(Forth *f, Cell x);
+void gen_exit(Forth *f);
+
+void execute(Forth *f, Cell token);
+void run(Forth *f, Cell token);
+
+void forth_init(Forth *f, u08 *mem, Sink sink, void *ctx)
+{
+	assert((Cell)OP_COUNT <= BLK_DICT && "too many intrinsics / dictionary address too low");
+	f->sink = sink;
+	f->ctx = ctx;
+	f->mem = mem;
+	for (isz i=0; i<VAL_STACK_SIZE; ++i)
+		f->vs[i] = 0;
+	for (isz i=0; i<RET_STACK_SIZE; ++i)
+		f->rs[i] = 0;
+	f->vn = 0;
+	f->rn = 0;
+	f->ip = 0;
+
+	store(f, BLK_STATE, 0);
+	store(f, BLK_DP, BLK_DICT);
+	store(f, BLK_LATEST, 0);
+
+#define X(ID, name, doccomment, set_flags)\
+	header(f, name, set_flags);\
+	comma(f, OP_##ID);
+
+	INTRINSICS
+
 #undef X
-	}
-	assert(0 && "Error_Kind, unreachable");
+
 }
-
-Cell builtin_find_index(Str w)
+void forth_eval(Forth *f, Str line)
 {
-	for (isz i=0; i<PRIMITIVE_COUNT; ++i)
-	{
-		if (str_eq(primitive_names[i], w))
-		{
-			return (Cell)i;
-		}
-	}
-	for (isz i=0; i<BUILTIN_COUNT - PRIMITIVE_COUNT; ++i)
-	{
-		if (str_eq(builtin_names[i], w))
-		{
-			return PRIMITIVE_COUNT + (Cell)i;
-		}
-	}
-	return -1;
-}
-
-void forth_init(Forth *f, u08 *mem, Cell size, Sink sink, void *ctx)
-{
-	UNUSED(mem);
-	UNUSED(size);
-	vm_init(&f->vm, mem, size, 0, forth_builtin, f);
-	f->s = (Str){0};
-	f->sink  = sink;
-	f->ctx   = ctx;
-}
-
-bool parse_number(Str word, Cell *out)
-{
-	i64 t = 0;
-	bool success = parse_i64(&word, &t);
-	if (INT32_MIN <= t && t <= INT32_MAX && success && !word.len)
-	{
-		*out = (Cell)t;
-		return true;
-	}
-	return false;
-}
-
-void forth_print_number(Forth *f, Cell n)
-{
-#define PRINT_NUMBER_BUF_SIZE 256
-	u08 buf[PRINT_NUMBER_BUF_SIZE] = {0};
-	i64 x = n;
-	Str s = fmt_i64(buf, PRINT_NUMBER_BUF_SIZE, x);
-	f->sink(f->ctx, s);
-	f->sink(f->ctx, STR_LIT(" "));
-}
-
-bool forth_eval(Forth *f, Str txt)
-{
-	f->s = txt;
-	f->trace_n = 0;
-	for (Str w=forth_next_word(f); w.len; w=forth_next_word(f))
-	{
-		forth_eval_word(f, w);
-		if (vm_error(&f->vm))
-		{
-			f->sink(f->ctx, STR_LIT("\n[ERROR] Traceback:\n"));
-			if (f->trace_n > TRACE_SIZE)
-				f->sink(f->ctx, STR_LIT("...\n"));
-			Str lpadding = STR_LIT("                "); // 16 ' '
-			isz rows_to_print = f->trace_n;
-			if (rows_to_print > TRACE_SIZE) rows_to_print = TRACE_SIZE;
-			isz oldest_row = 0;
-			if (f->trace_n > TRACE_SIZE) oldest_row = f->trace_n % TRACE_SIZE;
-			for (isz _i=0; _i<rows_to_print; ++_i)
-			{
-				isz i = (oldest_row + _i) % TRACE_SIZE;
-				isz npadding = 10 - f->trace[i].w.len;
-				if (npadding < 1) npadding = 1;
-				lpadding.len = npadding;
-				f->sink(f->ctx, f->trace[i].w);
-				f->sink(f->ctx, lpadding);
-
-				for (isz j=0; j<f->trace[i].stack_n; ++j)
-				{
-					forth_print_number(f, f->trace[i].stack[j]);
-				}
-
-				f->sink(f->ctx, STR_LIT("\n"));
-			}
-
-			f->sink(f->ctx, w);
-			f->sink(f->ctx, STR_LIT(" ? "));
-			f->sink(f->ctx, forth_error_text(*vm_error(&f->vm)));
-			f->sink(f->ctx, STR_LIT("\n"));
-			vm_clear(&f->vm);
-			return false;
-		}
-		else
-		{
-			TraceRow *row = &f->trace[f->trace_n++ % TRACE_SIZE];
-			row->w = w;
-			row->stack_n = vm_depth(&f->vm);
-			if (row->stack_n > TRACE_WIDTH) row->stack_n = TRACE_WIDTH;
-			for (isz i=0; i<row->stack_n; ++i)
-			{
-				row->stack[i] = vm_cell(&f->vm, i);
-			}
-		}
-	}
-	return true;
-}
-
-bool stacks_equal(const VM *vm, Cell *b, isz b_n)
-{
-	if (vm_depth(vm) != b_n)
-		return false;
-	for (isz i=0; i<b_n; ++i)
-		if (vm_cell(vm, i) != b[i])
-			return false;
-	return true;
-}
-
-// signature of `VM_Extern` requires `void *`
-void forth_builtin(void *ctx, Cell p)
-{
-	Forth *f = ctx;
-	switch (p)
-	{
-	case B_POP:
-	{
-		Cell x = vm_pop(&f->vm);
-		if (!vm_error(&f->vm))
-		{
-			forth_print_number(f, x);
-		}
-		break;
-	}
-	case B_SHOW:
-	{
-		for (isz i=0; i<vm_depth(&f->vm); ++i)
-		{
-			Cell x = vm_cell(&f->vm, i);
-			forth_print_number(f, x);
-		}
-		break;
-	}
-	case B_TEST_OPEN:
-	{
-		f->got_depth = 0;
-		vm_clear(&f->vm);
-		break;
-	}
-	case B_TEST_ARROW:
-	{
-		for (isz i=0; i<vm_depth(&f->vm); ++i)
-		{
-			f->got[i] = vm_cell(&f->vm, i);
-		}
-		f->got_depth     = vm_depth(&f->vm);
-		vm_clear(&f->vm);
-		break;
-	}
-	case B_TEST_CLOSE:
-	{
-		if (stacks_equal(&f->vm, f->got, f->got_depth))
-		{
-			vm_clear(&f->vm);
-		}
-		else
-		{
-			f->sink(f->ctx, STR_LIT("expected:\n"));
-			for (isz i=0; i<vm_depth(&f->vm); ++i)
-				forth_print_number(f, vm_cell(&f->vm, i));
-			f->sink(f->ctx, STR_LIT("\ngot:\n"));
-			for (isz i=0; i<f->got_depth; ++i)
-				forth_print_number(f, f->got[i]);
-			f->sink(f->ctx, STR_LIT("\n"));
-			vm_fail(&f->vm, ERROR_WRONG_RESULT, 0, 0);
-		}
-		break;
-	}
-	default: TRAP();
-	}
-}
-
-void forth_eval_word(Forth *f, Str w)
-{
-	Cell out = 0;
-	Cell builtin_idx = builtin_find_index(w);
-	if (builtin_idx >= 0)
-	{
-		vm_op(&f->vm, builtin_idx);
-	}
-	else if (parse_number(w, &out))
-	{
-		vm_push(&f->vm, out);
-	}
-	else
-	{
-		vm_fail(&f->vm, ERROR_UNDEFINED_WORD, 0, 0);
-	}
-}
-
-Str forth_next_word(Forth *f)
-{
-	while (f->s.len && is_space(f->s.val[0]))
-	{
-		++f->s.val;
-		--f->s.len;
-	}
-	Str w = f->s;
-	isz l = 0;
-	while (f->s.len && !is_space(f->s.val[0]))
-	{
-		++f->s.val;
-		--f->s.len;
-		++l;
-	}
-	w.len = l;
-	return w;
+	UNUSED(f);
+	UNUSED(line);
 }
 
 #endif//FORTH_IMPLEMENTATION

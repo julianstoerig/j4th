@@ -164,6 +164,23 @@ stars
 A name has at most 31 characters. Defining a name again replaces it for
 everything that follows; words defined earlier keep using the old one.
 
+### Control Flow
+
+These only work inside a definition.
+
+| Word   | Stack  | Description                                        |
+| ------ | ------ | -------------------------------------------------- |
+| `if`   | `a --` | continue here if `a` is not `0`                    |
+| `else` | `--`   | continue here if it was `0`; this part is optional |
+| `then` | `--`   | end of the `if`; both ways continue here           |
+
+```console
+: sign dup 0< if drop -1 else 0> if 1 else 0 then then ;
+ ok
+-5 sign . 0 sign . 9 sign .
+-1 0 1  ok
+```
+
 ### Comments
 
 | Word | Stack | Description                          |

@@ -25,11 +25,12 @@ typedef struct {
 	u08 *mem;
 	Cell vs[VAL_STACK_SIZE];
 	Cell rs[RET_STACK_SIZE];
-	Cell mark_dp;
-	Cell mark_latest;
 	isz vn;
+	isz mark_vn;
 	isz rn;
 	Cell ip;
+	Cell mark_dp;
+	Cell mark_latest;
 	bool failed;
 	bool done;
 } Forth;
@@ -97,7 +98,17 @@ enum {
 	X(COM_LINE, STR_LIT("\\"), "( -- )", FLAG_CWORD | FLAG_IMM)\
 	X(COM_BLOCK, STR_LIT("("), "( -- )", FLAG_CWORD | FLAG_IMM)\
 	X(WORDS, STR_LIT("words"), "( -- )", FLAG_CWORD)\
-	X(BYE, STR_LIT("bye"), "( -- )", FLAG_CWORD)
+	X(BYE, STR_LIT("bye"), "( -- )", FLAG_CWORD)\
+	X(JEQ, STR_LIT("0branch"), "( x -- )", FLAG_CWORD)\
+	X(IF, STR_LIT("if"), "( -- place )", FLAG_CWORD | FLAG_IMM)\
+	X(ELSE, STR_LIT("else"), "( place 1 -- place 2 )", FLAG_CWORD | FLAG_IMM)\
+	X(THEN, STR_LIT("then"), "( place -- )", FLAG_CWORD | FLAG_IMM)\
+	X(BEGIN, STR_LIT("begin"), "( -- target )", FLAG_CWORD | FLAG_IMM)\
+	X(UNTIL, STR_LIT("until"), "( target -- )", FLAG_CWORD | FLAG_IMM)\
+	X(AGAIN, STR_LIT("again"), "( target -- )", FLAG_CWORD | FLAG_IMM)\
+	X(WHILE, STR_LIT("while"), "( target -- place target )", FLAG_CWORD | FLAG_IMM)\
+	X(REPEAT, STR_LIT("repeat"), "( place target -- )", FLAG_CWORD | FLAG_IMM)\
+	X(RECURSE, STR_LIT("recurse"), "( -- )", FLAG_CWORD | FLAG_IMM)
 
 enum {
 #define X(ID, name, doccomment, set_flags)\
@@ -128,6 +139,9 @@ bool number(Str word, Cell *out);
 void gen_call(Forth *f, Cell token);
 void gen_lit(Forth *f, Cell x);
 void gen_exit(Forth *f);
+Cell gen_branch(Forth *f, bool cond);
+void gen_resolve(Forth *f, Cell place);
+void gen_jump(Forth *f, bool cond, Cell target);
 
 void execute(Forth *f, Cell token);
 void run(Forth *f, Cell token);
@@ -366,6 +380,22 @@ void gen_lit(Forth *f, Cell x)
 void gen_exit(Forth *f)
 {
 	comma(f, OP_EXIT);
+}
+Cell gen_branch(Forth *f, bool cond)
+{
+	if (!cond)
+		gen_lit(f, 0);
+	comma(f, OP_JEQ);
+	Cell gap = fetch(f, BLK_DP);
+	comma(f, 0);
+	return gap;
+}
+void gen_resolve(Forth *f, Cell place)
+{
+	store(f, place, fetch(f, BLK_DP));
+}
+void gen_jump(Forth *f, bool cond, Cell target)
+{
 }
 
 void execute(Forth *f, Cell token)
@@ -641,6 +671,31 @@ void execute(Forth *f, Cell token)
 	case OP_BYE:
 	{
 		f->done = true;
+	} break;
+	case OP_JEQ:
+	{
+		Cell dest = fetch(f, f->ip);
+		f->ip += sizeof(Cell);
+		Cell x = pop(f);
+		if (!x)
+			f->ip = dest;
+	} break;
+	case OP_IF:
+	{
+		Cell addr = gen_branch(f, true);
+		push(f, addr);
+	} break;
+	case OP_ELSE:
+	{
+		Cell gap = pop(f);
+		Cell addr = gen_branch(f, false);
+		push(f, addr);
+		gen_resolve(f, gap);
+	} break;
+	case OP_THEN:
+	{
+		Cell addr = pop(f);
+		gen_resolve(f, addr);
 	} break;
 	default:
 	{

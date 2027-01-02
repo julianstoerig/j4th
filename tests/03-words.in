@@ -1,0 +1,12 @@
+1 2 \ 3 4
+.s
+( a comment ) . .
+: sq ( n -- n*n ) dup * ; \ square
+7 sq .
+5 ( never closed 6 7
+.
+\
+: a 65 emit \ compiling goes on
+66 emit ; a
+: t 1 . bye 2 . ; t
+3 .

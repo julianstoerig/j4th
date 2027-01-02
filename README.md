@@ -164,6 +164,24 @@ stars
 A name has at most 31 characters. Defining a name again replaces it for
 everything that follows; words defined earlier keep using the old one.
 
+### Comments
+
+| Word | Stack | Description                          |
+| ---- | ----- | ------------------------------------ |
+| `\`  | `--`  | ignore the rest of the line          |
+| `(`  | `--`  | ignore everything up to the next `)` |
+
+```forth
+: square ( a -- [a * a] ) dup * ; \ works inside definitions, too
+```
+
+### System
+
+| Word    | Stack | Description                       |
+| ------- | ----- | --------------------------------- |
+| `words` | `--`  | print all words, the newest first |
+| `bye`   | `--`  | leave `j4th`                      |
+
 ## Running Files
 
 `j4th` runs the files it is given in order. `-` stands for the prompt, which is

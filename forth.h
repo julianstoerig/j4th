@@ -31,6 +31,7 @@ typedef struct {
 	isz rn;
 	Cell ip;
 	bool failed;
+	bool done;
 } Forth;
 
 enum {
@@ -92,7 +93,11 @@ enum {
 	X(DOT, STR_LIT("."), "(x -- )", FLAG_CWORD)\
 	X(DOT_S, STR_LIT(".s"), "( -- )", FLAG_CWORD)\
 	X(DEF_BEG, STR_LIT(":"), "( \"name\" -- )", FLAG_CWORD)\
-	X(DEF_END, STR_LIT(";"), "( -- )", FLAG_CWORD | FLAG_IMM)
+	X(DEF_END, STR_LIT(";"), "( -- )", FLAG_CWORD | FLAG_IMM)\
+	X(COM_LINE, STR_LIT("\\"), "( -- )", FLAG_CWORD | FLAG_IMM)\
+	X(COM_BLOCK, STR_LIT("("), "( -- )", FLAG_CWORD | FLAG_IMM)\
+	X(WORDS, STR_LIT("words"), "( -- )", FLAG_CWORD)\
+	X(BYE, STR_LIT("bye"), "( -- )", FLAG_CWORD)
 
 enum {
 #define X(ID, name, doccomment, set_flags)\
@@ -602,6 +607,41 @@ void execute(Forth *f, Cell token)
 		store_byte(f, fetch(f, BLK_LATEST) + WORD_FLAGS, flags);
 		store(f, BLK_STATE, STATE_EXECUTIING);
 	} break;
+	case OP_COM_LINE:
+	{
+		f->in.len = 0;
+	} break;
+	case OP_COM_BLOCK:
+	{
+		while (f->in.len)
+		{
+			u08 c = f->in.val[0];
+			++f->in.val;
+			--f->in.len;
+			if (c == ')')
+				break;
+		}
+	} break;
+	case OP_WORDS:
+	{
+		Cell cur = fetch(f, BLK_LATEST);
+		while (cur)
+		{
+			bool hidden = fetch_byte(f, cur + WORD_FLAGS) & FLAG_HID;
+			if (!hidden)
+			{
+				u08 len = fetch_byte(f, cur + WORD_NAME_LEN);
+				Str name = fetch_str(f, cur + WORD_NAME_VAL, len);
+				f->sink(f->ctx, name);
+				f->sink(f->ctx, STR_LIT(" "));
+			}
+			cur = fetch(f, cur);
+		}
+	} break;
+	case OP_BYE:
+	{
+		f->done = true;
+	} break;
 	default:
 	{
 		if (token < OP_COUNT)
@@ -619,7 +659,7 @@ void run(Forth *f, Cell token)
 	Cell ip = f->ip;
 	f->ip = 0;
 	execute(f, token);
-	while (f->ip)
+	while (f->ip && !f->done)
 	{
 		Cell token = fetch(f, f->ip);
 		if (f->failed) break;
@@ -644,6 +684,9 @@ void forth_init(Forth *f, u08 *mem, Sink sink, void *ctx)
 	f->rn = 0;
 	f->ip = 0;
 
+	f->failed = false;
+	f->done = false;
+
 	store(f, BLK_STATE, STATE_EXECUTIING);
 	store(f, BLK_DP, BLK_DICT);
 	store(f, BLK_LATEST, 0);
@@ -660,7 +703,7 @@ void forth_init(Forth *f, u08 *mem, Sink sink, void *ctx)
 bool forth_eval(Forth *f, Str line)
 {
 	f->in = line;
-	while (true) 
+	while (!f->done) 
 	{
 		Str w = next_word(f);
 		f->w = w;

@@ -22,12 +22,12 @@ int load(Forth *f, const char *path)
 
 	Str line = {0};
 	isz lines_read = 0;
-	while (platform_read_line(&line))
+	while (!f->done && platform_read_line(&line))
 	{
 		++lines_read;
 		bool ok = forth_eval(f, line);
 
-		if (ok && is_stdin)
+		if (ok && is_stdin && !f->done)
 		{
 			platform_write(NULL, STR_LIT(" ok\n"));
 		}

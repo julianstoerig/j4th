@@ -624,6 +624,7 @@ void execute(Forth *f, Cell token)
 	{
 		f->mark_dp = fetch(f, BLK_DP);
 		f->mark_latest = fetch(f, BLK_LATEST);
+		f->mark_vn = f->vn;
 
 		Str name = next_word(f);
 		header(f, name, FLAG_HID);
@@ -631,6 +632,11 @@ void execute(Forth *f, Cell token)
 	} break;
 	case OP_DEF_END:
 	{
+		if (f->vn != f->mark_vn)
+		{
+			fail(f);
+			break;
+		}
 		gen_exit(f);
 		u08 flags = fetch_byte(f, fetch(f, BLK_LATEST) + WORD_FLAGS);
 		flags &= ~FLAG_HID;

@@ -14,9 +14,11 @@ int main(int argc, char **argv)
 	forth_init(&f, memory, platform_write, NULL);
 
 	Str line = {0};
+	bool ok;
 	while (platform_read_line(&line))
 	{
-		forth_eval(&f, line);
-		platform_write(NULL, STR_LIT(" ok\n"));
+		ok = forth_eval(&f, line);
+		if (ok)
+			platform_write(NULL, STR_LIT(" ok\n"));
 	}
 }

@@ -4,36 +4,51 @@
 enum {
 	VAL_STACK_SIZE = 64,
 	RET_STACK_SIZE = 128,
+	NAME_LEN_MAX = (1 << 5) - 1,
 };
 
 typedef i32 Cell;
 typedef u32 uCell;
 
+enum {
+	CELL_MIN = INT32_MIN,
+	CELL_MAX = INT32_MAX,
+};
+
 typedef void (*Sink)(void *ctx, Str s);
 
 typedef struct {
 	Str in;
+	Str w;
 	Sink sink;
 	void *ctx;
 	u08 *mem;
 	Cell vs[VAL_STACK_SIZE];
 	Cell rs[RET_STACK_SIZE];
+	Cell mark_dp;
+	Cell mark_latest;
 	isz vn;
 	isz rn;
 	Cell ip;
+	bool failed;
 } Forth;
 
 enum {
 	BLK_NONE = 0,
-	BLK_STATE = 4,
-	BLK_DICT = 512,
-	BLK_BASE = 8,
-	BLK_DP = 12,
-	BLK_LATEST = 16,
+	BLK_STATE = sizeof(Cell),
+	BLK_BASE = sizeof(Cell) * 2,
+	BLK_DP = sizeof(Cell) * 3,
+	BLK_LATEST = sizeof(Cell) * 4,
+	BLK_DICT = sizeof(Cell) * 128,
 };
 
 enum {
-	FLAG_NONE   =      0,
+	STATE_EXECUTIING = 0,
+	STATE_COMPILING = -1,
+};
+
+enum {
+	FLAG_NONE  =      0,
 	FLAG_IMM   = 1 << 0,
 	FLAG_HID   = 1 << 1,
 	FLAG_CWORD = 1 << 2, 
@@ -42,15 +57,15 @@ enum {
 // MEMORY OFFSETS into a WORD in the BLOCK 
 enum {
 	WORD_NEXT = 0,
-	WORD_FLAGS = 4,
-	WORD_NAME_LEN = 5,
-	WORD_NAME_VAL = 6,
+	WORD_FLAGS = sizeof(Cell),
+	WORD_NAME_LEN,
+	WORD_NAME_VAL,
 };
 
 // X(ID, name, doccomment, set_flags)
 #define INTRINSICS\
 	X(LIT, STR_LIT("(lit)"), "( -- x )", FLAG_CWORD)\
-	X(EXIT, STR_LIT("exit"), "( R: code -- )", FLAG_CWORD)\
+	X(EXIT, STR_LIT("exit"), "( R: addr -- )", FLAG_CWORD)\
 	X(DUP, STR_LIT("dup"), "( x -- x x )", FLAG_CWORD)\
 	X(DROP, STR_LIT("drop"), "( x -- )", FLAG_CWORD)\
 	X(SWAP, STR_LIT("swap"), "( x y -- y x )", FLAG_CWORD)\
@@ -62,8 +77,8 @@ enum {
 	X(OR, STR_LIT("|"), "( x y -- [x|y])", FLAG_CWORD)\
 	X(XOR, STR_LIT("^"), "( x y -- [x&y])", FLAG_CWORD)\
 	X(NOT, STR_LIT("~"), "( x -- [~x])", FLAG_CWORD)\
-	X(FETCH, STR_LIT("@"), "( code -- [*add])", FLAG_CWORD)\
-	X(STORE, STR_LIT("!"), "( x code -- )", FLAG_CWORD)\
+	X(FETCH, STR_LIT("@"), "( addr -- [*add])", FLAG_CWORD)\
+	X(STORE, STR_LIT("!"), "( x addr -- )", FLAG_CWORD)\
 	X(PRINTCHAR, STR_LIT("printchar"), "( x -- )", FLAG_CWORD)\
 	X(DEF_BEG, STR_LIT(":"), "( \"name\" -- )", FLAG_CWORD)\
 	X(DEF_END, STR_LIT(";"), "( -- )", FLAG_CWORD | FLAG_IMM)
@@ -76,11 +91,11 @@ enum {
 	OP_COUNT
 };
 
-Cell fetch(Forth *f, Cell code);
-void store(Forth *f, Cell code, Cell x);
-u08 fetch_byte(Forth *f, Cell code);
-Str fetch_str(Forth *f, Cell code, isz len);
-void store_byte(Forth *f, Cell code, u08 x);
+Cell fetch(Forth *f, Cell addr);
+void store(Forth *f, Cell addr, Cell x);
+u08 fetch_byte(Forth *f, Cell addr);
+Str fetch_str(Forth *f, Cell addr, isz len);
+void store_byte(Forth *f, Cell addr, u08 x);
 void push(Forth *f, Cell x);
 Cell pop(Forth *f);
 void rpush(Forth *f, Cell x);
@@ -102,9 +117,11 @@ void execute(Forth *f, Cell token);
 void run(Forth *f, Cell token);
 
 void forth_init(Forth *f, u08 *mem, Sink sink, void *ctx);
-void forth_eval(Forth *f, Str line);
+bool forth_eval(Forth *f, Str line);
 
-Cell align(Cell code);
+void fail(Forth *f);
+
+Cell align(Cell addr);
 
 
 
@@ -112,63 +129,98 @@ Cell align(Cell code);
 
 #ifdef  FORTH_IMPLEMENTATION
 
-Cell align(Cell code)
+Cell align(Cell addr)
 {
 	assert(sizeof(Cell) == 4 && "If Cell size changes, this function must be changed to align to that new size.");
-	return (code + 3) & ~0x03;
+	return (addr + 3) & ~0x03;
 }
 
-Cell fetch(Forth *f, Cell code)
+Cell fetch(Forth *f, Cell addr)
 {
-	assert(0 <= code);
+	if (addr < 0)
+	{
+		fail(f);
+		return 0;
+	}
 	Cell x;
-	__builtin_memcpy(&x, f->mem + code, sizeof(Cell));
+	__builtin_memcpy(&x, f->mem + addr, sizeof(Cell));
 	return x;
 }
-void store(Forth *f, Cell code, Cell x)
+void store(Forth *f, Cell addr, Cell x)
 {
-	assert(0 <= code);
-	__builtin_memcpy(f->mem + code, &x, sizeof(Cell));
+	if (addr < 0)
+	{
+		fail(f);
+		return ;
+	}
+	__builtin_memcpy(f->mem + addr, &x, sizeof(Cell));
 }
-u08 fetch_byte(Forth *f, Cell code)
+u08 fetch_byte(Forth *f, Cell addr)
 {
-	assert(0 <= code);
-	u08 x = f->mem[code];
+	if (addr < 0)
+	{
+		fail(f);
+		return 0;
+	}
+	u08 x = f->mem[addr];
 	return x;
 }
-void store_byte(Forth *f, Cell code, u08 x)
+void store_byte(Forth *f, Cell addr, u08 x)
 {
-	assert(0 <= code);
-	f->mem[code] = x;
+	if (addr < 0)
+	{
+		fail(f);
+		return;
+	}
+	f->mem[addr] = x;
 }
-Str fetch_str(Forth *f, Cell code, isz len)
+Str fetch_str(Forth *f, Cell addr, isz len)
 {
-	assert(0 <= code);
-
+	if (addr < 0)
+	{
+		fail(f);
+		return (Str){0};
+	}
 	Str s = {0};
 	s.len = len;
-	s.val = f->mem + code;
+	s.val = f->mem + addr;
 	return s;
 }
 void push(Forth *f, Cell x)
 {
-	assert(f->vn < VAL_STACK_SIZE);
+	if (f->vn >= VAL_STACK_SIZE)
+	{
+		fail(f);
+		return;
+	}
 	f->vs[f->vn++] = x;
 }
 Cell pop(Forth *f)
 {
-	assert(f->vn);
+	if (!f->vn)
+	{
+		fail(f);
+		return 0;
+	}
 	Cell x = f->vs[--f->vn];
 	return x;
 }
 void rpush(Forth *f, Cell x)
 {
-	assert(f->rn < RET_STACK_SIZE);
+	if (f->rn >= RET_STACK_SIZE)
+	{
+		fail(f);
+		return;
+	}
 	f->rs[f->rn++] = x;
 }
 Cell rpop(Forth *f)
 {
-	assert(f->rn);
+	if (!f->rn)
+	{
+		fail(f);
+		return 0;
+	}
 	Cell x = f->rs[--f->rn];
 	return x;
 }
@@ -187,12 +239,17 @@ void comma_byte(Forth *f, u08 x)
 }
 void header(Forth *f, Str name, Cell flags)
 {
+	if (!name.len || name.len > NAME_LEN_MAX)
+	{
+		fail(f);
+		return;
+	}
 	Cell dp_old = fetch(f, BLK_DP);
 	Cell latest = fetch(f, BLK_LATEST);
 	comma(f, latest);
 	assert(0 <= flags && flags < 1 << 8);
 	comma_byte(f, (u08)flags);
-	assert(0 < name.len && name.len < 1 << 5);
+	assert(0 < name.len && name.len <= NAME_LEN_MAX);
 	comma_byte(f, (u08)name.len);
 	for (isz i=0; i<name.len; ++i)
 		comma_byte(f, name.val[i]);
@@ -292,6 +349,8 @@ void gen_exit(Forth *f)
 
 void execute(Forth *f, Cell token)
 {
+	if (token < 0)
+		fail(f);
 	switch (token)
 	{
 	case OP_LIT:
@@ -350,7 +409,26 @@ void execute(Forth *f, Cell token)
 	{
 		Cell y = pop(f);
 		Cell x = pop(f);
-		Cell r = x / y;
+		Cell r;
+		if (!y)
+		{
+			fail(f);
+			break;
+		}
+		
+		if (y == -1)
+		{
+			// this is only troublesome on x == CELL_MIN, but
+			// since negating is generally faster than dividing,
+			// why not do it anyways
+			uCell t = (uCell)x;
+			t = -t;
+			r = (Cell)t;
+		}
+		else
+		{
+			r = x / y;
+		}
 		push(f, r);
 	} break;
 	case OP_AND:
@@ -383,6 +461,8 @@ void execute(Forth *f, Cell token)
 	case OP_FETCH:
 	{
 		Cell addr = pop(f);
+		if (addr < 0)
+			fail(f);
 		Cell r = fetch(f, addr);
 		push(f, r);
 	} break;
@@ -390,6 +470,8 @@ void execute(Forth *f, Cell token)
 	{
 		Cell addr = pop(f);
 		Cell x = pop(f);
+		if (f->failed)
+			break;
 		store(f, addr, x);
 	} break;
 	case OP_PRINTCHAR:
@@ -397,13 +479,18 @@ void execute(Forth *f, Cell token)
 		Cell x = pop(f);
 		u08 c = (u08)x;
 		Str w = {.val=&c, .len=1};
+		if (f->failed)
+			break;
 		f->sink(f->ctx, w);
 	} break;
 	case OP_DEF_BEG:
 	{
+		f->mark_dp = fetch(f, BLK_DP);
+		f->mark_latest = fetch(f, BLK_LATEST);
+
 		Str name = next_word(f);
 		header(f, name, FLAG_HID);
-		store(f, BLK_STATE, -1);
+		store(f, BLK_STATE, STATE_COMPILING);
 	} break;
 	case OP_DEF_END:
 	{
@@ -411,14 +498,17 @@ void execute(Forth *f, Cell token)
 		u08 flags = fetch_byte(f, fetch(f, BLK_LATEST) + WORD_FLAGS);
 		flags &= ~FLAG_HID;
 		store_byte(f, fetch(f, BLK_LATEST) + WORD_FLAGS, flags);
-		store(f, BLK_STATE, 0);
+		store(f, BLK_STATE, STATE_EXECUTIING);
 	} break;
 	default:
 	{
-		assert(token >= OP_COUNT);
+		if (token < OP_COUNT)
+		{
+			fail(f);
+			break;
+		}
 		rpush(f, f->ip);
 		f->ip = token;
-		return;
 	} break;
 	}
 }
@@ -430,8 +520,10 @@ void run(Forth *f, Cell token)
 	while (f->ip)
 	{
 		Cell token = fetch(f, f->ip);
+		if (f->failed) break;
 		f->ip += sizeof(Cell);
 		execute(f, token);
+		if (f->failed) break;
 	}
 	f->ip = ip;
 }
@@ -450,7 +542,7 @@ void forth_init(Forth *f, u08 *mem, Sink sink, void *ctx)
 	f->rn = 0;
 	f->ip = 0;
 
-	store(f, BLK_STATE, 0);
+	store(f, BLK_STATE, STATE_EXECUTIING);
 	store(f, BLK_DP, BLK_DICT);
 	store(f, BLK_LATEST, 0);
 
@@ -463,22 +555,23 @@ void forth_init(Forth *f, u08 *mem, Sink sink, void *ctx)
 #undef X
 
 }
-void forth_eval(Forth *f, Str line)
+bool forth_eval(Forth *f, Str line)
 {
 	f->in = line;
 	while (true) 
 	{
 		Str w = next_word(f);
-		if (!w.len) return;
+		f->w = w;
+		if (!w.len) return true;
 		Cell head = find(f, w);
-		bool state = fetch(f, BLK_STATE) != 0;
+		Cell state = fetch(f, BLK_STATE);
 		Cell num = -1;
 		if (head)
 		{
 			u08 flags = fetch_byte(f, head + WORD_FLAGS);
 			bool imm = flags & FLAG_IMM;
 			Cell token = token_of(f, head);
-			if (state && !imm)
+			if (state == STATE_COMPILING && !imm)
 			{
 				gen_call(f, token);
 			}
@@ -489,20 +582,45 @@ void forth_eval(Forth *f, Str line)
 		}
 		else if (number(w, &num))
 		{
-			if (state)
+			if (state == STATE_EXECUTIING)
 			{
-				gen_lit(f, num);
+				push(f, num);
 			}
 			else
 			{
-				push(f, num);
+				gen_lit(f, num);
 			}
 		}
 		else
 		{
-			TRAP();
+			fail(f);
+		}
+		if (f->failed)
+		{
+			f->sink(f->ctx, STR_LIT("\nERROR at "));
+			f->sink(f->ctx, f->w);
+			f->sink(f->ctx, STR_LIT("\n"));
+			f->vn = 0;
+			f->rn = 0;
+			f->ip = 0;
+			f->failed = false;
+
+			if (fetch_byte(f, fetch(f, BLK_LATEST) + WORD_FLAGS) & FLAG_HID)
+			{
+				store(f, BLK_DP, f->mark_dp);
+				store(f, BLK_LATEST, f->mark_latest);
+			}
+			store(f, BLK_STATE, STATE_EXECUTIING);
+
+			return false;
 		}
 	}
+	return true;
+}
+
+void fail(Forth *f)
+{
+	f->failed = true;
 }
 
 #endif//FORTH_IMPLEMENTATION

@@ -9,10 +9,10 @@ even be interactive on a large number of them.
 Milestones:
 
 - [x] Interactive prompt on the desktop
-- [x] Arithmetic, stack, comparison and logic words
-- [ ] Memory access
-- [ ] User-defined words
-- [ ] Control flow
+- [x] Arithmetic, stack and logic words
+- [x] Memory access
+- [x] User-defined words
+- [ ] Comparison and control flow
 - [ ] Strings
 - [ ] Running on a microcontroller
 - [ ] Networking
@@ -74,78 +74,89 @@ These are the built-in functions. The middle column is the signature: the
 arguments a word takes from the stack, then `--`, then the results it leaves,
 with the top of the stack on the right.
 
-Numbers are 32-bit signed integers. Arithmetic wraps around on overflow. False
-is `0`, true is `-1`.
+Numbers are 32-bit signed integers. Arithmetic wraps around on overflow.
 
 ### Stack
 
-| Word   | Stack            | Description                        |
-| ------ | ---------------- | ---------------------------------- |
-| `dup`  | `a -- a a`       | copy the top number                |
-| `drop` | `a --`           | remove the top number              |
-| `swap` | `a b -- b a`     | exchange the top two               |
-| `over` | `a b -- a b a`   | copy the second number to the top  |
-| `rot`  | `a b c -- b c a` | move the third number to the top   |
-| `-rot` | `a b c -- c a b` | move the top number to third place |
+| Word   | Stack        | Description           |
+| ------ | ------------ | --------------------- |
+| `dup`  | `a -- a a`   | copy the top number   |
+| `drop` | `a --`       | remove the top number |
+| `swap` | `a b -- b a` | exchange the top two  |
 
 ### Arithmetic
 
-| Word  | Stack            | Description                     |
-| ----- | ---------------- | ------------------------------- |
-| `+`   | `a b -- [a + b]` | sum                             |
-| `-`   | `a b -- [a - b]` | difference                      |
-| `*`   | `a b -- [a * b]` | product                         |
-| `/`   | `a b -- [a / b]` | quotient, rounded toward zero   |
-| `mod` | `a b -- [a % b]` | remainder, with the sign of `a` |
-
-### Comparison
-
-| Word | Stack             | Description      |
-| ---- | ----------------- | ---------------- |
-| `=`  | `a b -- [a == b]` | equal            |
-| `<>` | `a b -- [a != b]` | not equal        |
-| `<`  | `a b -- [a < b]`  | less             |
-| `>`  | `a b -- [a > b]`  | greater          |
-| `<=` | `a b -- [a <= b]` | less or equal    |
-| `>=` | `a b -- [a >= b]` | greater or equal |
-| `0=` | `a -- [a == 0]`   | zero             |
-| `0<` | `a -- [a < 0]`    | negative         |
-| `0>` | `a -- [a > 0]`    | positive         |
+| Word | Stack            | Description                   |
+| ---- | ---------------- | ----------------------------- |
+| `+`  | `a b -- [a + b]` | sum                           |
+| `-`  | `a b -- [a - b]` | difference                    |
+| `*`  | `a b -- [a * b]` | product                       |
+| `/`  | `a b -- [a / b]` | quotient, rounded toward zero |
 
 ### Bits
 
-| Word     | Stack             | Description                        |
-| -------- | ----------------- | ---------------------------------- |
-| `and`    | `a b -- [a & b]`  | bitwise and                        |
-| `or`     | `a b -- [a \| b]` | bitwise or                         |
-| `xor`    | `a b -- [a ^ b]`  | bitwise exclusive or               |
-| `invert` | `a -- [~a]`       | flip every bit                     |
-| `lshift` | `a n -- [a << n]` | shift left by `n` bits             |
-| `rshift` | `a n -- [a >> n]` | shift right by `n` bits, zero fill |
+| Word | Stack             | Description          |
+| ---- | ----------------- | -------------------- |
+| `&`  | `a b -- [a & b]`  | bitwise and          |
+| `\|` | `a b -- [a \| b]` | bitwise or           |
+| `^`  | `a b -- [a ^ b]`  | bitwise exclusive or |
+| `~`  | `a -- [~a]`       | flip every bit       |
+
+### Memory
+
+Addresses count bytes, starting at `0`. A number takes up four of them. Only
+negative addresses are caught as errors.
+
+| Word | Stack       | Description                      |
+| ---- | ----------- | -------------------------------- |
+| `@`  | `addr -- a` | read the number stored at `addr` |
+| `!`  | `a addr --` | store `a` at `addr`              |
 
 ### Output
 
-| Word | Stack  | Description                               |
-| ---- | ------ | ----------------------------------------- |
-| `.`  | `a --` | remove the top number and print it        |
-| `.s` | `--`   | print the whole stack without changing it |
+| Word   | Stack  | Description                                       |
+| ------ | ------ | ------------------------------------------------- |
+| `.`    | `a --` | remove the top number and print it                |
+| `.s`   | `--`   | print the whole stack without changing it         |
+| `emit` | `a --` | remove the top number and print it as a character |
 
-### Testing
+`.s` prints the number of entries first:
 
-| Word | Stack              | Description                                |
-| ---- | ------------------ | ------------------------------------------ |
-|`T{`  | `[any] -- [empty]` | Empties the stack to prepare for the test  |
-|`->`  | `[any] -- [empty]` | Create a copy of the stack and reset it    |
-|`}T`  | `[any] -- [empty]` | Compare copy to expected stack, print both |
+```console
+1 2 3 .s
+<3> 1 2 3  ok
+```
+
+### Definitions
+
+| Word   | Stack       | Description                                 |
+| ------ | ----------- | ------------------------------------------- |
+| `:`    | `"name" --` | start defining the word `name`              |
+| `;`    | `--`        | end the definition                          |
+| `exit` | `--`        | return from the current word before its end |
+
+```console
+: star 42 emit ;
+ ok
+: stars star star star ;
+ ok
+stars
+*** ok
+```
+
+A name has at most 31 characters. Defining a name again replaces it for
+everything that follows; words defined earlier keep using the old one.
 
 ## Errors
 
-An error names the word that failed, empties the stack and returns to the
-prompt:
+An error names the word that failed, discards an unfinished definition, empties
+the stack and returns to the prompt:
 
 ```console
 1 0 /
-/ ? division by zero
+
+ERROR at /
 foo
-foo ? undefined word
+
+ERROR at foo
 ```

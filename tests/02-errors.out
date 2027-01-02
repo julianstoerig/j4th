@@ -6,7 +6,7 @@ ERROR at +
 
 ERROR at drop
 
-ERROR at printchar
+ERROR at emit
 A
 ERROR at nope
 

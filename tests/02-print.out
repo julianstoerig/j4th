@@ -1,0 +1,21 @@
+42  ok
+-7  ok
+0  ok
+3 2 1  ok
+-2147483648 2147483647  ok
+-2147483648  ok
+90  ok
+49  ok
+
+ERROR at .
+1 
+ERROR at .
+<0>  ok
+<3> 1 2 3  ok
+<3> 1 2 3 <2> 1 5  ok
+5 1 <0>  ok
+<1> 5 <2> 5 5  ok
+
+ERROR at nope
+<0>  ok
+ ok

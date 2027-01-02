@@ -79,7 +79,9 @@ enum {
 	X(NOT, STR_LIT("~"), "( x -- [~x])", FLAG_CWORD)\
 	X(FETCH, STR_LIT("@"), "( addr -- [*add])", FLAG_CWORD)\
 	X(STORE, STR_LIT("!"), "( x addr -- )", FLAG_CWORD)\
-	X(PRINTCHAR, STR_LIT("printchar"), "( x -- )", FLAG_CWORD)\
+	X(EMIT, STR_LIT("emit"), "( x -- )", FLAG_CWORD)\
+	X(DOT, STR_LIT("."), "(x -- )", FLAG_CWORD)\
+	X(DOT_S, STR_LIT(".s"), "( -- )", FLAG_CWORD)\
 	X(DEF_BEG, STR_LIT(":"), "( \"name\" -- )", FLAG_CWORD)\
 	X(DEF_END, STR_LIT(";"), "( -- )", FLAG_CWORD | FLAG_IMM)
 
@@ -349,6 +351,10 @@ void gen_exit(Forth *f)
 
 void execute(Forth *f, Cell token)
 {
+	// local buffer for printing numbers
+#define EXECUTE_BUF_SIZE 32
+	u08 buf[EXECUTE_BUF_SIZE] = {0};
+
 	if (token < 0)
 		fail(f);
 	switch (token)
@@ -474,7 +480,7 @@ void execute(Forth *f, Cell token)
 			break;
 		store(f, addr, x);
 	} break;
-	case OP_PRINTCHAR:
+	case OP_EMIT:
 	{
 		Cell x = pop(f);
 		u08 c = (u08)x;
@@ -482,6 +488,28 @@ void execute(Forth *f, Cell token)
 		if (f->failed)
 			break;
 		f->sink(f->ctx, w);
+	} break;
+	case OP_DOT:
+	{
+		Cell x = pop(f);
+		Str w = fmt_i64(buf, EXECUTE_BUF_SIZE, (i64)x);
+		if (f->failed)
+			break;
+		f->sink(f->ctx, w);
+		f->sink(f->ctx, STR_LIT(" "));
+	} break;
+	case OP_DOT_S:
+	{
+		f->sink(f->ctx, STR_LIT("<"));
+		Str w = fmt_i64(buf, EXECUTE_BUF_SIZE, (i64)f->vn);
+		f->sink(f->ctx, w);
+		f->sink(f->ctx, STR_LIT("> "));
+		for (isz i = 0; i < f->vn; ++i)
+		{
+			w = fmt_i64(buf, EXECUTE_BUF_SIZE, (i64)f->vs[i]);
+			f->sink(f->ctx, w);
+			f->sink(f->ctx, STR_LIT(" "));
+		}
 	} break;
 	case OP_DEF_BEG:
 	{

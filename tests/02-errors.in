@@ -1,28 +1,28 @@
-65 printchar
+65 emit
 nope
 1 2 + +
 drop
-printchar
-65 printchar nope 66 printchar
+emit
+65 emit nope 66 emit
 1 2 3 nope
 drop
-: bad 65 printchar nope ;
+: bad 65 emit nope ;
 bad
-: a 65 printchar ;
-: a a 66 printchar nope ;
+: a 65 emit ;
+: a a 66 emit nope ;
 a
 :
-: abcdefghijklmnopqrstuvwxyzabcdefgh 65 printchar ;
+: abcdefghijklmnopqrstuvwxyzabcdefgh 65 emit ;
 exit
 66 100000 ! 100000 !
-100000 @ printchar
+100000 @ emit
 : d dup dup dup dup ; : e d d d d ; 1 e e e e
 : negate ~ 1 + ;
 12 @ 100000 !
 : bad 1 2 3 nope ;
-12 @ negate 100000 @ + 48 + printchar
+12 @ negate 100000 @ + 48 + emit
 1 0 /
--2147483648 -1 / 1 - 2147483647 - 65 + printchar
-7 -1 / 72 + printchar
-67 printchar
+-2147483648 -1 / 1 - 2147483647 - 65 + emit
+7 -1 / 72 + emit
+67 emit
 

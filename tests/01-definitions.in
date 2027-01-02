@@ -1,20 +1,20 @@
-65 printchar
-40 2 + printchar
--1 66 + printchar
-1 2 swap 48 + printchar 48 + printchar
-3 dup + 48 + printchar
-1 2 drop 48 + printchar
-65 100000 ! 100000 @ printchar
-100 35 - printchar
-13 5 * printchar
-130 2 / printchar
--7 2 / 68 + printchar
-0 ~ 66 + printchar
-64 1 | printchar
-71 6 & 64 + printchar
-67 2 ^ printchar
-: star 42 printchar ; star star star
-: a 65 printchar ; : b a a ; b
-: a a 66 printchar ; a
-: t 67 printchar exit 68 printchar ; t
-: negate ~ 1 + ; 0 65 negate - printchar
+65 emit
+40 2 + emit
+-1 66 + emit
+1 2 swap 48 + emit 48 + emit
+3 dup + 48 + emit
+1 2 drop 48 + emit
+65 100000 ! 100000 @ emit
+100 35 - emit
+13 5 * emit
+130 2 / emit
+-7 2 / 68 + emit
+0 ~ 66 + emit
+64 1 | emit
+71 6 & 64 + emit
+67 2 ^ emit
+: star 42 emit ; star star star
+: a 65 emit ; : b a a ; b
+: a a 66 emit ; a
+: t 67 emit exit 68 emit ; t
+: negate ~ 1 + ; 0 65 negate - emit

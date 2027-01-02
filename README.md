@@ -13,7 +13,7 @@ Milestones:
 - [x] Arithmetic, stack and logic words
 - [x] Memory access
 - [x] User-defined words
-- [ ] Comparison
+- [x] Comparison
 - [ ] Control flow
 - [ ] Strings
 - [ ] Running on a microcontroller
@@ -76,7 +76,8 @@ These are the built-in functions. The middle column is the signature: the
 arguments a word takes from the stack, then `--`, then the results it leaves,
 with the top of the stack on the right.
 
-Numbers are 32-bit signed integers. Arithmetic wraps around on overflow.
+Numbers are 32-bit signed integers. Arithmetic wraps around on overflow. False
+is `0`, true is `-1`.
 
 ### Stack
 
@@ -94,6 +95,20 @@ Numbers are 32-bit signed integers. Arithmetic wraps around on overflow.
 | `-`  | `a b -- [a - b]` | difference                    |
 | `*`  | `a b -- [a * b]` | product                       |
 | `/`  | `a b -- [a / b]` | quotient, rounded toward zero |
+
+### Comparison
+
+| Word | Stack             | Description      |
+| ---- | ----------------- | ---------------- |
+| `=`  | `a b -- [a == b]` | equal            |
+| `<>` | `a b -- [a != b]` | not equal        |
+| `<`  | `a b -- [a < b]`  | less             |
+| `>`  | `a b -- [a > b]`  | greater          |
+| `<=` | `a b -- [a <= b]` | less or equal    |
+| `>=` | `a b -- [a >= b]` | greater or equal |
+| `0=` | `a -- [a == 0]`   | zero             |
+| `0<` | `a -- [a < 0]`    | negative         |
+| `0>` | `a -- [a > 0]`    | positive         |
 
 ### Bits
 

@@ -73,6 +73,15 @@ enum {
 	X(SUB, STR_LIT("-"), "( x y -- [x-y] )", FLAG_CWORD)\
 	X(MUL, STR_LIT("*"), "( x y -- [x*y] )", FLAG_CWORD)\
 	X(DIV, STR_LIT("/"), "( x y -- [x/y] )", FLAG_CWORD)\
+	X(GT, STR_LIT(">"), "( x y -- [x>y])", FLAG_CWORD)\
+	X(LT, STR_LIT("<"), "( x y -- [x<y])", FLAG_CWORD)\
+	X(LEQ, STR_LIT("<="), "( x y -- [x<=y])", FLAG_CWORD)\
+	X(GEQ, STR_LIT(">="), "( x y -- [x>=y])", FLAG_CWORD)\
+	X(EQ, STR_LIT("="), "( x y -- [x==y])", FLAG_CWORD)\
+	X(NEQ, STR_LIT("<>"), "( x y -- [x<>y])", FLAG_CWORD)\
+	X(ZERO, STR_LIT("0="), "( x -- [x==0])", FLAG_CWORD)\
+	X(NEG, STR_LIT("0<"), "( x -- [x<0])", FLAG_CWORD)\
+	X(POS, STR_LIT("0>"), "( x -- [x>0])", FLAG_CWORD)\
 	X(AND, STR_LIT("&"), "( x y -- [x&y])", FLAG_CWORD)\
 	X(OR, STR_LIT("|"), "( x y -- [x|y])", FLAG_CWORD)\
 	X(XOR, STR_LIT("^"), "( x y -- [x&y])", FLAG_CWORD)\
@@ -125,7 +134,7 @@ void fail(Forth *f);
 
 Cell align(Cell addr);
 
-
+Cell cell_bool(bool x);
 
 
 
@@ -135,6 +144,11 @@ Cell align(Cell addr)
 {
 	assert(sizeof(Cell) == 4 && "If Cell size changes, this function must be changed to align to that new size.");
 	return (addr + 3) & ~0x03;
+}
+
+Cell cell_bool(bool x)
+{
+	return x ? -1 : 0;
 }
 
 Cell fetch(Forth *f, Cell addr)
@@ -435,6 +449,66 @@ void execute(Forth *f, Cell token)
 		{
 			r = x / y;
 		}
+		push(f, r);
+	} break;
+	case OP_GT:
+	{
+		Cell y = pop(f);
+		Cell x = pop(f);
+		Cell r = cell_bool(x > y);
+		push(f, r);
+	} break;
+	case OP_LT:
+	{
+		Cell y = pop(f);
+		Cell x = pop(f);
+		Cell r = cell_bool(x < y);
+		push(f, r);
+	} break;
+	case OP_GEQ:
+	{
+		Cell y = pop(f);
+		Cell x = pop(f);
+		Cell r = cell_bool(x >= y);
+		push(f, r);
+	} break;
+	case OP_LEQ:
+	{
+		Cell y = pop(f);
+		Cell x = pop(f);
+		Cell r = cell_bool(x <= y);
+		push(f, r);
+	} break;
+	case OP_EQ:
+	{
+		Cell y = pop(f);
+		Cell x = pop(f);
+		Cell r = cell_bool(x == y);
+		push(f, r);
+	} break;
+	case OP_NEQ:
+	{
+		Cell y = pop(f);
+		Cell x = pop(f);
+		Cell r = cell_bool(x != y);
+		push(f, r);
+	} break;
+	case OP_ZERO:
+	{
+		Cell x = pop(f);
+		Cell r = cell_bool(x == 0);
+		push(f, r);
+	} break;
+	case OP_NEG:
+	{
+		Cell x = pop(f);
+		Cell r = cell_bool(x < 0);
+		push(f, r);
+	} break;
+	case OP_POS:
+	{
+		Cell x = pop(f);
+		Cell r = cell_bool(x > 0);
 		push(f, r);
 	} break;
 	case OP_AND:

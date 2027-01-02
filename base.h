@@ -10,6 +10,7 @@ typedef  int32_t i32;
 typedef  int64_t i64;
 
 typedef ptrdiff_t isz;
+#define ISZ_FMT "%td"
 
 typedef bool (*pred_char)(u08);
 
@@ -40,10 +41,20 @@ bool is_alnum(u08 c);
 Str str_strip_left(Str s, pred_char p);
 Str str_take_left(Str s, pred_char p);
 
-
+const char *shift(int *argc, char ***argv);
 
 
 #ifdef  BASE_IMPLEMENTATION
+
+const char *shift(int *argc, char ***argv)
+{
+	if (!*argc)
+		return NULL;
+	const char *arg = **argv;
+	*argc -= 1;
+	*argv += 1;
+	return arg;
+}
 
 bool str_eq(Str a, Str b)
 {
@@ -53,6 +64,20 @@ bool str_eq(Str a, Str b)
 		if (a.val[i] != b.val[i]) return false;
 	}
 	return true;
+}
+
+// WARN: this function is unfsafe by design
+Str str_from_cstr(const char *cstr)
+{
+	Str s = {0};
+	const char *cstr_copy = cstr;
+	while (cstr_copy[0])
+	{
+		++cstr_copy;
+		++s.len;
+	}
+	s.val = (u08*)cstr;
+	return s;
 }
 
 Str fmt_i64(u08 *buf, isz len, i64 num)

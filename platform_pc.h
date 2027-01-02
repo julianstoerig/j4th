@@ -10,12 +10,14 @@ enum {
 };
 
 void platform_init(i32 argc, char **argv);
-
 void platform_write(void *ctx, Str bytes);
-
 bool platform_read_line(Str *line);
+bool platform_open(const char *path);
+void platform_close(void);
 
 #ifdef  PLATFORM_IMPLEMENTATION
+
+static FILE *input_stream;
 
 void platform_init(i32 argc, char **argv)
 {
@@ -32,7 +34,7 @@ void platform_write(void *ctx, Str bytes)
 bool platform_read_line(Str *line)
 {
 	static u08 line_buf[PLATFORM_LINE_SIZE] = {0};
-	bool ok = (bool)fgets((char *)line_buf, PLATFORM_LINE_SIZE, stdin);
+	bool ok = (bool)fgets((char *)line_buf, PLATFORM_LINE_SIZE, input_stream);
 
 	if (!ok) return false;
 
@@ -48,12 +50,31 @@ bool platform_read_line(Str *line)
 		int c = 0;
 		do
 		{
-			c = fgetc(stdin);
+			c = fgetc(input_stream);
 		}
 		while (c != '\n' && c != EOF);
 	}
 
 	return true;
+}
+
+bool platform_open(const char *path)
+{
+	if (!strcmp(path, "-"))
+	{
+		input_stream = stdin;
+		return true;
+	}
+	FILE *f = fopen(path, "rb");
+	if (!f) return false;
+	input_stream = f;
+	return true;
+}
+
+void platform_close(void)
+{
+	if (input_stream != stdin)
+		fclose(input_stream);
 }
 
 #endif//PLATFORM_IMPLEMENTATION

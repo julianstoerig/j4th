@@ -9,10 +9,12 @@ even be interactive on a large number of them.
 Milestones:
 
 - [x] Interactive prompt on the desktop
+- [x] Running source files
 - [x] Arithmetic, stack and logic words
 - [x] Memory access
 - [x] User-defined words
-- [ ] Comparison and control flow
+- [ ] Comparison
+- [ ] Control flow
 - [ ] Strings
 - [ ] Running on a microcontroller
 - [ ] Networking
@@ -147,6 +149,28 @@ stars
 A name has at most 31 characters. Defining a name again replaces it for
 everything that follows; words defined earlier keep using the old one.
 
+## Running Files
+
+`j4th` runs the files it is given in order. `-` stands for the prompt, which is
+also what you get without any arguments. Words defined in one file can be used
+in the ones after it, and at the prompt.
+
+With this in `squares.fs`:
+
+```forth
+: square dup * ;
+7 square . 10 emit
+```
+
+```console
+$ ./j4th squares.fs
+49 
+$ ./j4th squares.fs -
+49 
+9 square .
+81  ok
+```
+
 ## Errors
 
 An error names the word that failed, discards an unfinished definition, empties
@@ -159,4 +183,14 @@ ERROR at /
 foo
 
 ERROR at foo
+```
+
+In a file, an error also prints the file and line, and ends the program with
+exit status `1`:
+
+```console
+$ ./j4th broken.fs
+
+ERROR at foo
+broken.fs:3:
 ```

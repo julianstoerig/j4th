@@ -82,6 +82,19 @@ void test_str_take(void)
 	assert(str_eq(STR_LIT("x"), str_take_left(STR_LIT("x "), is_space_not)));
 }
 
+void test_str_from_cstr(void)
+{
+	assert(str_eq(STR_LIT(""),        str_from_cstr("")));
+	assert(str_eq(STR_LIT("x"),       str_from_cstr("x")));
+	assert(str_eq(STR_LIT("test.fs"), str_from_cstr("test.fs")));
+	assert(str_eq(STR_LIT(" a b\n"),  str_from_cstr(" a b\n")));
+	assert(str_eq(STR_LIT("ab"),      str_from_cstr("ab\0cd")));
+
+	// the result points into the original string, it is not a copy
+	const char *cstr = "dup";
+	assert(str_from_cstr(cstr).val == (const u08 *)cstr);
+}
+
 int main(void)
 {
     test_parse_i64();
@@ -90,4 +103,5 @@ int main(void)
 	test_is_space();
 	test_str_strip();
 	test_str_take();
+	test_str_from_cstr();
 }
